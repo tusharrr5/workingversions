@@ -115,7 +115,17 @@ def user_commands(argv: list[str]) -> int:
         command = commands.add_parser(name, help=about, description=about)
         command.add_argument("file", nargs="?", help="a file, or - to read what you paste or pipe in")
         command.add_argument("--json", action="store_true", help="print the full answer as JSON")
+    commands.add_parser("mcp", help="answer a coding agent that speaks MCP")
     options = parser.parse_args(argv)
+
+    if options.command == "mcp":
+        try:
+            from .mcp_server import server
+        except ImportError:
+            extra = f"{BRAND['command']}[mcp] @ git+https://github.com/{BRAND['repo']}"
+            parser.error(f'this needs one more package. Run: uvx --from "{extra}" {BRAND["command"]} mcp')
+        server.run()
+        return 0
 
     if options.file and options.file != "-":
         try:
