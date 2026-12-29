@@ -96,15 +96,8 @@ jobs:
         run: |
           done=true
           if [ "$TESTED" = success ]; then
-            uv run --no-dev python -m compatlab.cli lab merge --run "$GITHUB_RUN_ID"
+            bash .github/publish.sh "data: requested in #$ISSUE" || echo "::warning::The result was not saved"
             uv run --no-dev python -m compatlab.cli lab answer > note.md || done=false
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add data
-            if ! git diff --cached --quiet; then
-              git commit -q -m "data: requested in #$ISSUE"
-              for _ in 1 2 3; do git pull -q --rebase && git push -q && break; sleep 5; done
-            fi
           elif [ ! -s note.md ]; then
             echo "The test could not finish this time. Someone will look at it." > note.md
             done=false
