@@ -16,6 +16,7 @@ HISTORY = {
     "misc": ["1.0:2024-01-01", "1.1:2024-07-01"],
     "other": ["5.0:2024-01-01", "6.0:2024-07-01"],
     "six": ["1.17:2023-01-01"],
+    "setuptools": ["80.0:2023-01-01"],
 }
 
 
@@ -126,6 +127,45 @@ def test_names_the_release_when_one_of_the_two_versions_is_to_blame():
     first, lab.runs = lab.runs, 0
     again = judge(lab, FakeReleases(), job(b="0.28", pins=["app==1.0", "hub==0.28"]), memory=memory)
     assert again["causes"] == [cause] and lab.runs < first  # it learns, and still checks both sides of the edge
+
+
+def test_names_every_release_when_the_newer_version_is_not_the_only_problem():
+    # Like gradio 4 with huggingface-hub 2: going back only helps together with an older fastapi.
+    def breaks(lock):
+        return "localhost is not accessible" if lock["net"] >= Version("0.28") else hub_break(lock)
+
+    memory = {}
+    lab = FakeLab(breaks)
+    result = judge(lab, FakeReleases(), job(b="0.30", pins=["app==1.0", "hub==0.30"]), memory=memory)
+    assert (result["raw"], result["fix"]) == ("breaks", [])
+    assert {c["package"]: c["first_bad"] for c in result["causes"]} == {"hub": "0.26", "net": "0.28"}
+    first, lab.runs = lab.runs, 0
+    again = judge(lab, FakeReleases(), job(b="0.28", pins=["app==1.0", "hub==0.28"]), memory=memory)
+    assert again["causes"] == result["causes"] and lab.runs < first
+
+
+def test_a_release_that_only_refuses_to_install_is_not_called_the_cause():
+    # Like diffusers 0.27 with a new transformers: that one insists on the huggingface-hub that broke diffusers.
+    def refuses(chosen):
+        return Version(chosen["net"]) >= Version("0.28") and Version(chosen["hub"]) < Version("0.26")
+
+    lab = FakeLab(hub_break, refuses)
+    result = judge(lab, FakeReleases(), job(b="0.29", pins=["app==1.0", "net==0.29"]), memory={})
+    assert (result["raw"], result["fix"]) == ("breaks", [])
+    assert [c["package"] for c in result["causes"]] == ["hub"]
+
+
+@pytest.mark.parametrize(("needed_below", "fix"), [("0.26", ["setuptools", "hub<0.26"]), ("0.22", ["hub<0.26"])])
+def test_adds_a_forgotten_package_while_going_back_in_time(needed_below, fix):
+    # Old releases often need setuptools, which Python 3.12 no longer brings. Only say so if the fix needs it too.
+    def breaks(lock):
+        if lock["hub"] < Version(needed_below) and "setuptools" not in lock:
+            return "No module named 'setuptools'"
+        return hub_break(lock)
+
+    lab = FakeLab(breaks, needed_by={"setuptools": "setuptools"})
+    result = judge(lab, FakeReleases(), job(), memory={})
+    assert (result["raw"], result["fix"]) == ("fixable", fix)
 
 
 def test_no_release_is_named_when_nothing_helps():

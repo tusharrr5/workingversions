@@ -28,7 +28,7 @@ Fetch = Callable[[str], dict]
 @cache
 def fetch(path: str) -> dict:
     """One file of the public API. Only the file name is sent, never the versions being checked."""
-    source = os.environ.get("WORKINGVERSIONS_API", f"{SITE}/api/v1")
+    source = os.environ.get(f"{BRAND['command'].upper()}_API", f"{SITE}/api/v1")
     request = urllib.request.Request(f"{source}/{path}", headers={"User-Agent": BRAND["command"]})
     with urllib.request.urlopen(request, timeout=30) as reply:
         return json.load(reply)
