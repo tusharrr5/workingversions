@@ -1,0 +1,105 @@
+"""Planning, the fairness rule and publishing."""
+
+import json
+from pathlib import Path
+
+import compatlab
+from compatlab.releases import Release
+from compatlab.results import choose_versions, lessons, load, merge, plan
+
+CATALOG = {
+    "libraries": {"app": {}, "tool": {}},
+    "pairs": [{"a": "app", "b": "tool", "probe": "p", "with": ["extra"]}],
+    "recipes": {"demo": {"packages": ["app", "tool"], "probe": "p"}},
+}
+
+
+def versions(*names):
+    return {"versions": [{"version": n, "released": "2024-01-01", "share": 1 / (i + 1)} for i, n in enumerate(names)]}
+
+
+VERSIONS = {"libraries": {"app": versions("1.0", "2.0"), "tool": versions("1.0", "2.0")}}
+
+
+def result(a, b, raw, **more):
+    return {
+        "pair": "app--tool",
+        "a": a,
+        "b": b,
+        "raw": raw,
+        "tested": "2026-12-30",
+        "lock": [f"app=={a}", f"tool=={b}"],
+        **more,
+    }
+
+
+FAILED = {"type": "ImportError", "message": "no x", "final": "ImportError: no x", "packages": [], "traceback": "tb"}
+
+
+def cells(data):
+    return load(data / "pairs" / "app--tool.json")["cells"]
+
+
+def test_picks_popular_and_new_versions():
+    found = [Release(f"1.{n}.{p}", "2024-01-01T00:00:00Z") for n in range(8) for p in (0, 1)]
+    counts = {"1.2.0": 900, "1.2.1": 50, "1.0.1": 40, "1.7.0": 5}
+    picked = [v["version"] for v in choose_versions(found, counts, keep=5)]
+    assert picked == ["1.0.1", "1.2.0", "1.5.1", "1.6.1", "1.7.1"]
+    assert [v["version"] for v in choose_versions(found, counts, keep=4, also=["1.4"])] == [
+        "1.2.0",
+        "1.4.1",
+        "1.5.1",
+        "1.6.1",
+        "1.7.1",
+    ]
+    kept = choose_versions(found, {**counts, "1.2.1": 9999}, keep=5, current=["1.2.0"])
+    assert kept[1]["version"] == "1.2.0"  # columns do not jump around from night to night
+
+
+def test_blames_a_pair_only_when_both_versions_work_elsewhere(tmp_path):
+    merge(CATALOG, tmp_path, [result("1.0", "1.0", "breaks", error=FAILED), result("2.0", "2.0", "works")])
+    assert cells(tmp_path)["1.0|1.0"]["verdict"] == "unknown"
+    merge(
+        CATALOG, tmp_path, [result("1.0", "2.0", "works"), result("2.0", "1.0", "fixable", error=FAILED, fix=["x<1"])]
+    )
+    assert cells(tmp_path)["1.0|1.0"]["verdict"] == "breaks"
+
+
+def test_a_bad_night_does_not_erase_a_good_answer(tmp_path):
+    merge(CATALOG, tmp_path, [result("1.0", "1.0", "works")])
+    merge(CATALOG, tmp_path, [result("1.0", "1.0", "unknown", reason="no network"), result("1.0", "1.0", "same")])
+    assert cells(tmp_path)["1.0|1.0"]["raw"] == "works"
+
+
+def test_errors_are_stored_once_and_become_lessons(tmp_path):
+    causes = [{"package": "x", "last_good": "0.9", "first_bad": "1", "released": "2024-02-02"}]
+    fixed = {"error": FAILED, "fix": ["x<1"], "causes": causes, "fixed_lock": ["x==0.9"], "step": "import"}
+    merge(CATALOG, tmp_path, [result("1.0", "1.0", "fixable", **fixed), result("2.0", "1.0", "fixable", **fixed)])
+    book = json.loads((tmp_path / "errors.json").read_text())["errors"]
+    assert list(book) == ["importerror-no-x"]
+    assert cells(tmp_path)["2.0|1.0"]["error"] == "importerror-no-x"
+    assert lessons(tmp_path) == {"ImportError: no x": [{"fix": ["x<1"], "causes": causes}]}
+    locks = load(tmp_path / "locks" / "app--tool.json")["locks"]
+    assert ["x==0.9"] in locks.values()
+
+
+def test_new_sets_come_first_and_known_ones_carry_their_lock(tmp_path):
+    merge(CATALOG, tmp_path, [result("1.0", "1.0", "works"), result("1.0", "2.0", "unknown")])
+    [jobs] = plan(CATALOG, VERSIONS, tmp_path, budget=2, shards=1)
+    assert [(j.get("recipe"), j.get("a"), j.get("b")) for j in jobs] == [
+        ("demo", None, None), (None, "2.0", "1.0"), (None, "2.0", "2.0")
+    ]  # fmt: skip
+    [jobs] = plan(CATALOG, VERSIONS, tmp_path, budget=9, shards=1, only="app--tool")
+    assert len(jobs) == 4
+    assert [j["b"] for j in jobs if "last" in j] == ["1.0"]
+    assert sum(len(s) for s in plan(CATALOG, VERSIONS, tmp_path, budget=9, shards=3)) == 5
+
+
+def test_every_test_named_in_the_catalog_exists():
+    folder = Path(compatlab.__file__).parent
+    catalog = json.loads((folder / "catalog.json").read_text())
+    probes = (folder / "probes.py").read_text()
+    for item in [*catalog["pairs"], *catalog["recipes"].values()]:
+        assert f"def {item['probe']}(" in probes
+    for pair in catalog["pairs"]:
+        assert {pair["a"], pair["b"]} <= set(catalog["libraries"])

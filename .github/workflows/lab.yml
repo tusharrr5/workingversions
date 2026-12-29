@@ -1,0 +1,137 @@
+name: Test versions
+
+on:
+  schedule:
+    - cron: "23 19 * * *"
+  workflow_dispatch:
+    inputs:
+      budget:
+        description: How many sets to test
+        default: "500"
+      only:
+        description: Only this pair or recipe, such as openai--httpx
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lab
+  cancel-in-progress: false
+
+env:
+  LLAMA: b13805
+  LLAMA_SHA256: 6c2631f792b1e86b9da1f8b9863b8013029a0a435f6091ce5f2c0c598261fad4
+  MODEL: https://huggingface.co/unsloth/Qwen3.5-4B-GGUF/resolve/e87f176479d0855a907a41277aca2f8ee7a09523/Qwen3.5-4B-Q4_K_M.gguf
+  MODEL_SHA256: 00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4
+
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    outputs:
+      shards: ${{ steps.plan.outputs.shards }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - name: Choose the sets to test
+        id: plan
+        env:
+          BUDGET: ${{ inputs.budget || '500' }}
+          ONLY: ${{ inputs.only }}
+        run: |
+          uv run --no-dev python -m compatlab.cli lab refresh
+          shards=$(uv run --no-dev python -m compatlab.cli lab plan --budget "$BUDGET" --only "$ONLY")
+          echo "shards=$shards" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: plan
+          path: |
+            plan.json
+            data/versions.json
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: model
+        with:
+          path: ~/model
+          key: model-${{ env.LLAMA }}-${{ env.MODEL_SHA256 }}
+      - name: Download the repair model
+        if: steps.model.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/model && cd ~/model
+          curl -fsSL --retry 3 -o llama.tar.gz "https://github.com/ggml-org/llama.cpp/releases/download/$LLAMA/llama-$LLAMA-bin-ubuntu-x64.tar.gz"
+          curl -fsSL --retry 3 -o model.gguf "$MODEL"
+          echo "$LLAMA_SHA256  llama.tar.gz" | sha256sum -c
+          echo "$MODEL_SHA256  model.gguf" | sha256sum -c
+          mkdir llama && tar xzf llama.tar.gz -C llama && rm llama.tar.gz
+
+  test:
+    needs: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 110
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.plan.outputs.shards) }}
+    # This job runs third-party packages, so it holds no secrets and cannot write anywhere.
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: plan
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/model
+          key: model-${{ env.LLAMA }}-${{ env.MODEL_SHA256 }}
+      - name: Start the repair model
+        continue-on-error: true
+        run: |
+          server=$(find ~/model/llama -name llama-server -type f | head -1)
+          nohup "$server" -m ~/model/model.gguf --port 8080 -c 8192 -t 4 --jinja > /tmp/model.log 2>&1 &
+          for _ in $(seq 60); do curl -fs localhost:8080/health && exit 0; sleep 2; done
+          tail -20 /tmp/model.log; exit 1
+      - name: Install and run every set
+        env:
+          SHARD: ${{ matrix.shard }}
+          MODEL_URL: http://127.0.0.1:8080
+        run: uv run --no-dev python -m compatlab.cli lab run --shard "$SHARD" --minutes 75
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: results-${{ matrix.shard }}
+          path: results
+
+  publish:
+    needs: [plan, test]
+    if: ${{ !cancelled() && needs.plan.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    # This job never installs or runs the tested packages.
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: plan
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: results-*
+          path: results
+          merge-multiple: true
+      - name: Publish the results
+        run: |
+          uv run --no-dev python -m compatlab.cli lab merge --run "$GITHUB_RUN_ID"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data
+          git diff --cached --quiet && exit 0
+          git commit -q -m "data: results from run $GITHUB_RUN_ID"
+          git pull -q --rebase && git push -q

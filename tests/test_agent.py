@@ -1,0 +1,184 @@
+"""The repair agent, tested in a pretend PyPI where we know exactly what breaks."""
+
+import pytest
+from packaging.requirements import Requirement
+from packaging.version import Version
+
+from compatlab.agent import Investigation, Suspect, judge, rank_by_rules
+from compatlab.lab import Conflict, Lock, Outcome, Untestable
+from compatlab.releases import Release
+
+HISTORY = {
+    "app": ["1.0:2024-01-10", "2.0:2024-06-10"],
+    "tool": ["1.0:2024-01-05", "3.0:2024-09-01"],
+    "hub": [f"0.{n}:2024-{m:02}-01" for n, m in zip(range(20, 31), range(1, 12), strict=True)],
+    "net": ["0.27:2024-01-01", "0.28:2024-08-01", "0.29:2024-10-01"],
+    "misc": ["1.0:2024-01-01", "1.1:2024-07-01"],
+    "other": ["5.0:2024-01-01", "6.0:2024-07-01"],
+}
+
+
+class FakeReleases:
+    def of(self, name):
+        return [Release(v, f"{d}T10:00:00Z") for v, d in (item.split(":") for item in HISTORY[name])]
+
+    def uploaded(self, name, version):
+        return next(r.uploaded for r in self.of(name) if r.version == version)
+
+    def between(self, name, old, new):
+        return [r.version for r in self.of(name) if Version(old) <= Version(r.version) <= Version(new)]
+
+
+class FakeLab:
+    """Installs the newest version of everything and fails when `breaks` says so."""
+
+    def __init__(self, breaks, conflicts=lambda lock: False):
+        self.breaks, self.conflicts, self.runs, self.fresh_runs = breaks, conflicts, 0, 0
+
+    def resolve(self, requirements, *, before=None, prefer=None):
+        wanted = [Requirement(line) for line in requirements]
+        chosen = {}
+        for name in HISTORY:
+            fits = [
+                r.version
+                for r in FakeReleases().of(name)
+                if (not before or r.uploaded < before)
+                and all(Version(r.version) in w.specifier for w in wanted if w.name == name)
+            ]
+            if not fits:
+                raise Conflict(f"no {name}")
+            kept = prefer.versions().get(name) if prefer else None
+            chosen[name] = kept if kept in fits else fits[-1]
+        if self.conflicts(chosen):
+            raise Conflict("Because app needs another tool")
+        return Lock(tuple(sorted(chosen.items())))
+
+    def run(self, lock, probe, *, fresh=False):
+        self.runs += 1
+        self.fresh_runs += fresh
+        message = self.breaks({name: Version(version) for name, version in lock.packages})
+        if message == "untestable":
+            raise Untestable("no network")
+        return Outcome(True) if message is None else Outcome(False, "import", error(message))
+
+
+def error(message, packages=("app",)):
+    return {"type": "ImportError", "message": message, "final": f"ImportError: {message}",
+            "packages": list(packages), "traceback": message}  # fmt: skip
+
+
+def hub_break(lock):
+    return "cannot import name 'x' from 'hub'" if lock["hub"] >= Version("0.26") else None
+
+
+def job(**changes):
+    return {"pair": "app--tool", "a": "1.0", "b": "1.0", "pins": ["app==1.0", "tool==1.0"], "extras": [],
+            "probe": "p", **changes}  # fmt: skip
+
+
+def test_finds_the_exact_release_that_broke_it():
+    result = judge(FakeLab(hub_break), FakeReleases(), job(), memory={})
+    assert result["raw"] == "fixable"
+    assert result["fix"] == ["hub<0.26"]
+    assert result["causes"] == [{"package": "hub", "last_good": "0.25", "first_bad": "0.26", "released": "2024-07-01"}]
+    assert "hub==0.25" in result["fixed_lock"]
+    assert result["step"] == "import"
+
+
+def test_the_fix_is_proven_in_a_fresh_environment():
+    lab = FakeLab(hub_break)
+    result = judge(lab, FakeReleases(), job(), memory={})
+    assert lab.fresh_runs == 2  # the failure was repeated, and the fix was repeated
+    assert result["trace"][-1] == {
+        "action": "Prove the fix in a fresh environment", "result": "passes", "pins": ["hub<0.26"]
+    }  # fmt: skip
+
+
+def test_finds_two_causes_that_only_work_together():
+    def breaks(lock):
+        if lock["net"] >= Version("0.28"):
+            return "unexpected keyword argument 'proxies'"
+        return hub_break(lock)
+
+    result = judge(FakeLab(breaks), FakeReleases(), job(), memory={})
+    assert sorted(result["fix"]) == ["hub<0.26", "net<0.28"]
+
+
+@pytest.mark.parametrize("wrong_first", [["misc", "other", "net"], ["other"], ["net", "misc", "other", "hub"]])
+def test_a_wrong_model_costs_time_but_not_truth(wrong_first):
+    result = judge(FakeLab(hub_break), FakeReleases(), job(), memory={}, model=lambda e, s: wrong_first)
+    assert result["fix"] == ["hub<0.26"]
+    assert result["ranks"]["rules"] == [1]
+    assert result["ranks"]["model"][0] > 1
+
+
+def test_a_model_that_is_down_falls_back_to_rules():
+    def model(error, suspects):
+        raise ConnectionRefusedError
+
+    assert judge(FakeLab(hub_break), FakeReleases(), job(), memory={}, model=model)["fix"] == ["hub<0.26"]
+
+
+def test_remembers_a_fix_and_uses_it_next_time():
+    memory, first, second = {}, FakeLab(hub_break), FakeLab(hub_break)
+    judge(first, FakeReleases(), job(), memory=memory)
+    result = judge(second, FakeReleases(), job(a="2.0", pins=["app==2.0", "tool==1.0"]), memory=memory)
+    assert result["fix"] == ["hub<0.26"]
+    assert second.runs == 3 < first.runs  # fail, fail again, remembered fix passes
+
+
+def test_says_breaks_when_no_pin_can_help():
+    result = judge(FakeLab(lambda lock: "app and tool disagree"), FakeReleases(), job(), memory={})
+    assert result["raw"] == "breaks"
+    assert result["fix"] == []
+    assert "fixed_lock" not in result
+
+
+def test_out_of_budget_still_reports_the_working_set_it_found():
+    lab, releases = FakeLab(hub_break), FakeReleases()
+    lock = lab.resolve(["app==1.0", "tool==1.0"])
+    finding = Investigation(
+        lab,
+        releases,
+        pins=["app==1.0", "tool==1.0"],
+        extras=[],
+        probe="p",
+        lock=lock,
+        error=error("x"),
+        budget=1,
+    ).solve()
+    assert (finding.verdict, finding.fix) == ("fixable", [])
+    assert finding.lock.versions()["hub"] == "0.20"
+
+
+def test_works_conflict_and_unknown():
+    releases = FakeReleases()
+    assert judge(FakeLab(lambda lock: None), releases, job(), memory={})["raw"] == "works"
+
+    clash = FakeLab(lambda lock: None, lambda c: c["app"] == "1.0" and c["tool"] == "1.0")
+    result = judge(clash, releases, job(), memory={})
+    assert (result["raw"], result["reason"]) == ("conflict", "Because app needs another tool")
+
+    impossible = judge(FakeLab(lambda lock: None), releases, job(pins=["app==9.9", "tool==1.0"]), memory={})
+    assert impossible["raw"] == "unknown"
+    assert judge(FakeLab(lambda lock: "untestable"), releases, job(), memory={})["raw"] == "unknown"
+
+
+def test_a_failure_that_does_not_repeat_is_not_reported():
+    answers = iter(["boom", None])
+    result = judge(FakeLab(lambda lock: next(answers)), FakeReleases(), job(), memory={})
+    assert result["raw"] == "unknown"
+
+
+def test_skips_a_set_that_has_not_changed_since_last_time():
+    lab = FakeLab(hub_break)
+    lock = lab.resolve(["app==1.0", "tool==1.0"])
+    assert judge(lab, FakeReleases(), job(last=lock.id), memory={})["raw"] == "same"
+    assert lab.runs == 0
+
+
+def test_rules_put_the_named_package_first():
+    suspects = [Suspect("misc", "1.0", "1.1"), Suspect("other", "5.0", "6.0"), Suspect("hub", "0.20", "0.30")]
+    assert rank_by_rules(error("cannot import name 'x' from 'hub'"), suspects)[0] == "hub"
+    assert rank_by_rules(error("something else", ["misc"]), suspects)[0] == "misc"
+    assert rank_by_rules(error("something else"), suspects)[0] == "other"
