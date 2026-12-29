@@ -1,0 +1,11 @@
+{
+  "recipes": {
+    "langgraph-agent": {"history": [{"verdict": "works", "raw": "works", "tested": "2026-12-29", "lock": "42df27ac17c0", "run": "52614084977"}]},
+    "gradio-model-demo": {"history": [{"verdict": "works", "raw": "works", "tested": "2026-12-29", "lock": "13e25cb4f86d", "run": "52614084977"}]},
+    "computer-vision": {"history": [{"verdict": "works", "raw": "works", "tested": "2026-12-29", "lock": "71cd3ed7c64b", "run": "52614084977"}]},
+    "image-generation": {"history": [{"verdict": "works", "raw": "works", "tested": "2026-12-29", "lock": "ba05b8db673b", "run": "52614084977"}]},
+    "rag-langchain-chroma": {"history": [{"verdict": "works", "raw": "works", "tested": "2026-12-29", "lock": "293f59a75b26", "run": "52614084977"}]},
+    "semantic-search": {"history": [{"verdict": "works", "raw": "works", "tested": "2026-12-29", "lock": "dd834e67d50e", "run": "52614084977"}]},
+    "lora-fine-tuning": {"history": [{"verdict": "works", "raw": "works", "tested": "2026-12-29", "lock": "4d02a457ebc2", "run": "52614084977"}]}
+  }
+}
