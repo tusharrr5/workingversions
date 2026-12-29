@@ -37,7 +37,7 @@ def test_matches_errors(text, expected):
 def api(monkeypatch):
     cells = {
         "pairs/transformers--huggingface-hub.json": {
-            "4.44.2|2.8.0": {"verdict": "breaks", "step": "import transformers"}
+            "4.44.2|2.8.0": {"verdict": "breaks", "step": "import transformers", "near": {"huggingface-hub": "0.25.2"}}
         },
         "pairs/transformers--torch.json": {"4.44.2|2.4.1": {"verdict": "works", "tested": "2026-12-30"}},
         "pairs/openai--httpx.json": {"1.40.1|0.29.0": {"verdict": "fixable", "fix": ["httpx<0.28"], "step": "import"}},
@@ -59,6 +59,7 @@ def test_check_puts_problems_first_and_fails_the_build(api, monkeypatch, capsys,
     code, out = run(monkeypatch, capsys, ["check", str(file)])
     assert code == 1
     assert [line.split()[0] for line in out.splitlines() if not line.startswith(" ")] == ["BREAKS", "PIN", "ok"]
+    assert "works: huggingface-hub 0.25.2 with transformers 4.44.2" in out
     assert "add httpx<0.28" in out and "/pairs/transformers-huggingface-hub/#4.44.2+2.8.0" in out
 
 

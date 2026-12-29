@@ -123,7 +123,11 @@ def check(text: str, get: Fetch = fetch) -> dict:
         if cell is None:
             missing.append(asked)
             continue
-        kept = {key: cell[key] for key in ("verdict", "fix", "step", "reason", "error", "tested") if cell.get(key)}
+        kept = {
+            key: cell[key]
+            for key in ("verdict", "fix", "near", "causes", "step", "reason", "error", "tested")
+            if cell.get(key)
+        }
         results.append({**settle(kept, pins), "asked": asked, "tested_versions": {a: va, b: vb},
                         "url": f"{SITE}/pairs/{a}-{b}/#{va}+{vb}"})  # fmt: skip
     results.sort(key=lambda result: ORDER.index(result["verdict"]))
@@ -158,6 +162,10 @@ def write_out(report: dict) -> str:
             "unknown": f"?       {name}: no clear answer",
         }
         lines.append(says[result["verdict"]])
+        asked, near = result["asked"], result.get("near") or {}
+        for name, version in near.items():
+            kept = " ".join(f"{other} {v}" for other, v in asked.items() if other != name)
+            lines.append(f"        works: {name} {version} with {kept}")
         if result["verdict"] != "works":
             lines.append(f"        {result['url']}")
     if len(fine) > 3:

@@ -1,5 +1,5 @@
 /** The free JSON API: plain files, so it is fast and never goes down on its own. */
-import { axes, brand, breakages, headline, latestDay, locksOf, pairs, publicPin, recipes, seen } from '../../../lib/data.ts';
+import { axes, brand, breakages, good, headline, latestDay, locksOf, near, pairs, publicPin, recipes, seen } from '../../../lib/data.ts';
 import { compare } from '../../../lib/match.ts';
 
 const about = { updated: latestDay, python: '3.12', platform: 'linux-x86_64, CPU build of PyTorch', license: 'CC-BY-4.0', source: `https://github.com/${brand.repo}` };
@@ -24,7 +24,7 @@ export function getStaticPaths() {
     broken: { ...about, releases: breakages.map((b) => ({ ...b, errors: [...b.errors], pairs: [...b.pairs] })) },
   };
   for (const pair of pairs) {
-    const cells = Object.fromEntries(Object.entries(pair.cells).map(([key, c]) => [key, { verdict: c.verdict, tested: c.tested, fix: c.fix, error: c.error, step: c.step, reason: c.reason, causes: c.causes, lock: c.lock, fixed_lock: c.fixed_lock }]));
+    const cells = Object.fromEntries(Object.entries(pair.cells).map(([key, c]) => [key, { near: good(c) && c.fix?.length !== 0 ? undefined : near(pair, key.split('|')[0], key.split('|')[1]), verdict: c.verdict, tested: c.tested, fix: c.fix, error: c.error, step: c.step, reason: c.reason, causes: c.causes, lock: c.lock, fixed_lock: c.fixed_lock }]));
     files[`pairs/${pair.name}`] = { ...about, a: pair.a, b: pair.b, cells };
     files[`locks/${pair.name}`] = { locks: Object.fromEntries(Object.entries(locksOf(pair.name)).map(([id, pins]) => [id, pins.map(publicPin)])) };
   }

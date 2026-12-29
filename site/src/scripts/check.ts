@@ -26,7 +26,7 @@ const request = (a: string, va: string, b: string, vb: string) =>
 
 interface Shown { a: string; b: string; va: string; vb: string; result: Result; asked?: [string, string]; onGrid?: boolean }
 function answer({ a, b, va, vb, result, asked, onGrid }: Shown) {
-  const { verdict, fix = [], error, reason, step, tested } = result;
+  const { verdict, fix = [], error, reason, step, tested, near = {}, causes = [] } = result;
   const pins = [`${a}==${va}`, `${b}==${vb}`];
   const card = el('section', { class: 'answer', 'data-v': verdict }, el('span', { class: 'tag', 'data-v': verdict }, names[verdict]), el('h3', {}, `${a} ${asked?.[0] ?? va} with ${b} ${asked?.[1] ?? vb}`));
   if (asked && (asked[0] !== va || asked[1] !== vb)) card.append(el('p', { class: 'soft' }, `Based on our test of ${a} ${va} with ${b} ${vb}, from the same minor releases.`));
@@ -35,16 +35,21 @@ function answer({ a, b, va, vb, result, asked, onGrid }: Shown) {
     card.append(el('p', {}, fix.length ? `They install, then fail when you ${step}. Add ${fix.join(' and ')} and they pass.` : `They install, then fail when you ${step}. An older set of packages around them passes. Download it below.`));
     if (fix.length) card.append(command(`uv pip install ${[...pins, ...fix].map((p) => `"${p}"`).join(' ')}`));
   }
-  if (verdict === 'breaks') card.append(el('p', {}, `They install, then fail when you ${step}. No extra pin fixed it, so change one of the two versions.`));
+  if (verdict === 'breaks') card.append(el('p', {}, `They install, then fail when you ${step}. ${causes[0] ? `${causes[0].package} ${causes[0].first_bad} started this. ` : ''}No extra pin fixes it.`));
   if (verdict === 'conflict') card.append(el('p', {}, 'The installer refuses this set, because the two packages ask for different versions of something.'), el('p', { class: 'soft' }, reason ?? ''));
   if (verdict === 'unknown') card.append(el('p', {}, 'We could not test this set fairly, so we make no claim.'), el('p', { class: 'soft' }, reason ?? ''));
-  const links = el('p', {});
-  if (error && verdict !== 'unknown') links.append(el('a', { href: `${base}/errors/${error}/` }, 'See the error and the proof'), ' ');
+  if (verdict === 'breaks' || verdict === 'conflict') {
+    const swaps = [[a, va, b, near[b]], [b, vb, a, near[a]]].filter(([, , , version]) => version);
+    if (swaps.length) card.append(el('p', {}, swaps.length > 1 ? 'Either of these works:' : 'This works:'));
+    for (const [keep, version, change, to] of swaps) card.append(command(`uv pip install "${keep}==${version}" "${change}==${to}"`));
+  }
+  const links = el('p', { class: 'links' });
+  if (error && verdict !== 'unknown') links.append(el('a', { href: `${base}/errors/${error}/` }, 'See the error and the proof'));
   if (!onGrid) links.append(el('a', { href: `${base}/pairs/${a}-${b}/#${va}+${vb}` }, `All ${a} and ${b} versions`));
   if (onGrid && (verdict === 'works' || verdict === 'fixable')) {
     const button = el('button', { type: 'button', class: 'plain' }, 'Download the exact versions');
     button.addEventListener('click', () => download(a, b, va, vb));
-    links.append(' ', button);
+    links.append(button);
   }
   if (links.childNodes.length) card.append(links);
   return card;

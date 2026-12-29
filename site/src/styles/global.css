@@ -42,7 +42,9 @@ code { overflow-wrap: anywhere; }
 main { padding: 2.6rem 0 4rem; min-height: 60vh; }
 .crumbs { margin-bottom: 0.7rem; }
 .lead { font-size: 1.2rem; line-height: 1.5; max-width: 62ch; margin: 1.1rem 0 1.6rem; }
+h1.long { font-size: clamp(1.45rem, 1.1rem + 1.7vw, 2.35rem); font-stretch: 104%; max-width: 40ch; letter-spacing: -0.015em; }
 .soft { color: var(--soft); }
+.links { display: flex; flex-wrap: wrap; gap: 0.2rem 1.5rem; align-items: baseline; }
 .foot { border-top: 1px solid var(--line); padding: 1.6rem 0 3rem; color: var(--soft); font-size: 0.95rem; }
 .foot a { margin-right: 1.4rem; display: inline-block; padding: 0.3rem 0; }
 
@@ -74,6 +76,7 @@ main { padding: 2.6rem 0 4rem; min-height: 60vh; }
 .answer { background: var(--sheet); border-left: 6px solid var(--c, var(--line)); padding: 1.05rem 1.3rem 1.15rem; }
 .answer .tag { --hole: var(--sheet); }
 .answer h3 { margin: 0.75rem 0 0.35rem; font-size: 1.2rem; }
+.answer .tag + p { margin-top: 0.7rem; }
 .answer p:last-child { margin-bottom: 0; }
 
 /* The fit grid */
@@ -98,7 +101,7 @@ main { padding: 2.6rem 0 4rem; min-height: 60vh; }
 .table th, .table td { text-align: left; vertical-align: top; padding: 0.62rem 1.1rem 0.62rem 0; border-bottom: 1px solid var(--line); }
 .table thead th { color: var(--soft); font-weight: 600; }
 .command { display: flex; align-items: flex-start; gap: 0.5rem; background: var(--sheet); border: 1px solid var(--line); border-radius: 7px; margin: 0.5rem 0 1rem; max-width: 52rem; }
-.command code, .command pre { flex: 1; min-width: 0; margin: 0; padding: 0.72rem 0 0.72rem 1rem; overflow-x: auto; white-space: pre; overflow-wrap: normal; }
+.command code, .command pre { flex: 1; min-width: 0; margin: 0; padding: 0.72rem 0 0.72rem 1rem; overflow-x: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
 .command pre code { padding: 0; }
 .command button { all: unset; cursor: pointer; color: var(--brand); font-weight: 620; font-size: 0.95rem; padding: 0.62rem 1rem; }
 .command button:focus-visible { outline: 3px solid var(--brand); outline-offset: -3px; }
@@ -112,6 +115,12 @@ main { padding: 2.6rem 0 4rem; min-height: 60vh; }
 details { margin: 1rem 0; }
 summary { cursor: pointer; font-weight: 640; padding: 0.3rem 0; }
 .hush { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@media (min-width: 64rem) {
+  .fit { grid-template-columns: auto minmax(0, 1fr); align-items: start; }
+  .fit .legend { grid-column: 1 / -1; }
+  .fit .scroll { max-width: 46rem; }
+  .fit .answers { margin: 0; position: sticky; top: 1rem; }
+}
 @media (max-width: 40rem) {
   body { font-size: 1rem; }
   main { padding-top: 1.4rem; }

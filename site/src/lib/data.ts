@@ -76,6 +76,18 @@ export function axes(pair: Pair) {
   return { rows: sorted(0), columns: sorted(1) };
 }
 
+/** When a set does not work: the closest version of either library that does, with the other one kept. */
+export function near(pair: Pair, a: string, b: string): Record<string, string> {
+  const { rows, columns } = axes(pair);
+  const closest = (all: string[], from: string, ok: (version: string) => boolean) => {
+    const distance = (version: string) => Math.abs(all.indexOf(version) - all.indexOf(from));
+    return all.filter(ok).sort((x, y) => distance(x) - distance(y))[0];
+  };
+  const works = (x: string, y: string) => pair.cells[`${x}|${y}`]?.verdict === 'works';
+  const found = { [pair.a]: closest(rows, a, (v) => works(v, b)), [pair.b]: closest(columns, b, (v) => works(a, v)) };
+  return Object.fromEntries(Object.entries(found).filter(([, version]) => version));
+}
+
 /** "2.5 to 2.16", or "2.5, 2.7 to 2.9" when something in between does not work. */
 export function ranges(all: string[], ok: (version: string) => boolean) {
   const runs: string[][] = [];

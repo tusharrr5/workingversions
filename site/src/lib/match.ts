@@ -2,7 +2,7 @@
 
 export type Verdict = 'works' | 'fixable' | 'breaks' | 'conflict' | 'unknown';
 export interface Pin { name: string; version: string }
-export interface Result { verdict: Verdict; fix?: string[]; error?: string; reason?: string; step?: string; tested: string }
+export interface Result { verdict: Verdict; fix?: string[]; error?: string; reason?: string; step?: string; tested: string; near?: Record<string, string>; causes?: { package: string; first_bad: string; released: string }[] }
 export interface Index { libraries: Record<string, string[]>; pairs: { a: string; b: string }[] }
 export interface KnownError { slug: string; message: string; final: string; fix: string[] }
 
