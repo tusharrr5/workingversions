@@ -14,7 +14,12 @@ mcp = ["mcp>=2.4,<3"]
 workingversions = "compatlab.cli:main"
 
 [dependency-groups]
-dev = ["mcp>=2.4,<3", "pytest>=8", "ruff>=0.8"]
+dev = [
+    "mcp>=2.4,<3",
+    "pytest>=8",
+    "pyyaml>=6.0.5",
+    "ruff>=0.8",
+]
 
 [build-system]
 requires = ["hatchling"]

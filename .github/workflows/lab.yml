@@ -131,4 +131,5 @@ jobs:
           path: results
           merge-multiple: true
       - name: Publish the results
-        run: bash .github/publish.sh "data: results from run $GITHUB_RUN_ID"
+        run: |
+          bash .github/publish.sh "data: results from run $GITHUB_RUN_ID"
