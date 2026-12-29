@@ -1,0 +1,39 @@
+---
+import Base from '../../layouts/Base.astro';
+import Command from '../../components/Command.astro';
+import { absolute, brand, day, headline, libraries, link, pairs, problem, recipes, stepsOf } from '../../lib/data.ts';
+import { cut, install, list, names } from '../../lib/words.ts';
+
+export const getStaticPaths = () => recipes.map((recipe) => ({ params: { recipe: recipe.slug }, props: { recipe } }));
+interface Props { recipe: (typeof recipes)[number] }
+const { recipe } = Astro.props;
+const { good, history, lock, main } = recipe;
+const path = `/recipes/${recipe.slug}/`;
+const newest = history[0];
+const steps = stepsOf(recipe.probe);
+const inside = pairs.filter((pair) => recipe.packages.includes(pair.a) && recipe.packages.includes(pair.b));
+const readable = main.map((pin) => pin.replace('==', ' '));
+const description = cut(`${recipe.title} with versions that work together${good ? `: ${list(readable)}. Tested on ${day(good.tested)}` : ''}.`, 158);
+const schema = [{ '@type': 'TechArticle', headline: `${recipe.title}: working versions`, description, url: absolute(path), dateModified: newest.tested, author: { '@type': 'Organization', name: brand.name, url: absolute('/') } }];
+---
+<Base title={`${recipe.title}: working versions`} description={description} path={path} schema={schema} crumbs={[['Home', '/'], ['Working sets', '/recipes/'], [recipe.title, path]]}>
+  <h1>{recipe.title}: versions that work together</h1>
+  {good ? <>
+    <p class="lead">This set passed on {day(good.tested)}. Install it with one command.</p>
+    <Command text={install(main)} />
+    <h2>Exact versions of everything</h2>
+    <p>Use this as your requirements.txt to get the same {lock.length} packages we ran. PyTorch is the CPU build in our test. The same version numbers exist for GPUs.</p>
+    <details><summary>Show all {lock.length} packages</summary><Command text={lock.join('\n')} /></details>
+  </> : <p class="lead">The newest versions do not work together right now, and no pin has fixed them yet. The set is tested again every night.</p>}
+  {newest.raw !== 'works' && <section>
+    <h2>The newest versions fail today</h2>
+    <p>On {day(newest.tested)} the newest versions failed when we tried to {newest.step}. {newest.fix?.length ? `The set above keeps ${list(newest.fix)} so that it works.` : ''} {newest.error && problem(newest.error) && <a href={link(`/errors/${newest.error}/`)}>{headline(problem(newest.error)!)}</a>}</p>
+  </section>}
+  <h2>What we ran</h2>
+  <p>In a clean Python 3.12 environment on Linux, the test has to {list(steps)}. It needs no GPU and no paid API key.</p>
+  <h2>What is in it</h2>
+  <ul class="rows">{recipe.packages.map((name) => <li>{pairs.some((pair) => pair.a === name || pair.b === name) ? <a href={link(`/libraries/${name}/`)}>{name}</a> : <b>{name}</b>}<p class="soft">{libraries[name]?.about}</p><span class="side">{main.find((pin) => pin.startsWith(`${name}==`))?.split('==')[1]}</span></li>)}</ul>
+  {inside.length > 0 && <><h2>Need other versions?</h2><p>{inside.map((pair) => <><a href={link(`/pairs/${pair.slug}/`)}>{pair.a} and {pair.b}, every version</a><br /></>)}</p></>}
+  <h2>Test history</h2>
+  <ul class="rows">{history.slice(0, 14).map((run) => <li><span>{day(run.tested)}</span><span class="side">{names[run.raw as keyof typeof names] ?? run.raw}</span></li>)}</ul>
+</Base>

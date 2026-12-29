@@ -32,13 +32,16 @@ class FakeReleases:
 class FakeLab:
     """Installs the newest version of everything and fails when `breaks` says so."""
 
-    def __init__(self, breaks, conflicts=lambda lock: False):
+    def __init__(self, breaks, conflicts=lambda lock: False, needed_by=None):
         self.breaks, self.conflicts, self.runs, self.fresh_runs = breaks, conflicts, 0, 0
+        self.needed_by = needed_by or {}  # {"hub": "tool"}: hub is only installed when tool is asked for
 
     def resolve(self, requirements, *, before=None, prefer=None):
         wanted = [Requirement(line) for line in requirements]
         chosen = {}
         for name in HISTORY:
+            if self.needed_by.get(name, wanted[0].name) not in {w.name for w in wanted}:
+                continue
             fits = [
                 r.version
                 for r in FakeReleases().of(name)
@@ -83,6 +86,12 @@ def test_finds_the_exact_release_that_broke_it():
     assert result["causes"] == [{"package": "hub", "last_good": "0.25", "first_bad": "0.26", "released": "2024-07-01"}]
     assert "hub==0.25" in result["fixed_lock"]
     assert result["step"] == "import"
+
+
+def test_goes_back_in_time_for_packages_that_either_library_brings():
+    # app is the newer pin, and only tool brings hub. torch 2.2 with torchvision 0.17 and NumPy 2 looks like this.
+    lab = FakeLab(hub_break, needed_by={"hub": "tool"})
+    assert judge(lab, FakeReleases(), job(), memory={})["fix"] == ["hub<0.26"]
 
 
 def test_the_fix_is_proven_in_a_fresh_environment():

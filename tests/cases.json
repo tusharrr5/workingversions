@@ -1,0 +1,40 @@
+{
+  "index": {
+    "libraries": {
+      "transformers": ["5.27.1", "4.44.2"], "huggingface-hub": ["2.8.0", "0.25.2"], "torch": ["2.16.0", "2.4.1"],
+      "scikit-learn": ["1.9.1"], "openai": ["3.76.1", "1.40.1"], "httpx": ["0.29.0", "0.27.2"], "langchain-openai": ["1.4.0"]
+    },
+    "pairs": [{"a": "transformers", "b": "huggingface-hub"}, {"a": "transformers", "b": "torch"}, {"a": "openai", "b": "httpx"}]
+  },
+  "versions": [
+    ["transformers==4.44.2\nhuggingface_hub==2.8.0  # hub\nnumpy>=1.26\n", {"transformers": "4.44.2", "huggingface-hub": "2.8.0"}],
+    ["Package         Version\n--------------- -------\ntorch           2.4.1+cpu\nscikit-learn    1.9.1\n", {"torch": "2.4.1", "scikit-learn": "1.9.1"}],
+    ["does pytorch 2.4 work with Transformers v4.44.2?", {"torch": "2.4", "transformers": "4.44.2"}],
+    ["openai[realtime]==1.40.0; python_version >= '3.9'\n\"httpx==0.27.2\",", {"openai": "1.40.0", "httpx": "0.27.2"}],
+    ["  - pytorch=2.4.1=py3.12_cpu_0\n  - transformers=4.44.2", {"torch": "2.4.1", "transformers": "4.44.2"}],
+    ["[[package]]\nname = \"openai\"\nversion = \"1.40.0\"\nsource = { registry = \"x\" }\n", {"openai": "1.40.0"}],
+    ["langchain-openai 1.4.0", {"langchain-openai": "1.4.0"}],
+    ["torchvision==0.19.1", {"torchvision": "0.19.1"}],
+    ["hello", {}]
+  ],
+  "closest": [
+    ["4.44.2", ["5.27.1", "4.44.2"], "4.44.2"], ["2.4.0", ["2.16.0", "2.4.1"], "2.4.1"], ["2.4.1+cu121", ["2.4.1"], "2.4.1"],
+    ["2.40.1", ["2.4.1"], null], ["4", ["5.27.1", "4.44.2", "4.9.0"], "4.44.2"], ["9.9", ["5.27.1"], null], ["1.0", ["1.0.0"], "1.0.0"]
+  ],
+  "settle": [
+    [["httpx<0.28"], {"httpx": "0.27.2"}, "works"], [["httpx<0.28"], {"httpx": "0.28.0"}, "fixable"],
+    [["httpx<0.28"], {"openai": "1.40.0"}, "fixable"], [["a<2", "huggingface_hub==0.25.2"], {"a": "1.9", "huggingface-hub": "0.25.2"}, "works"],
+    [[], {"httpx": "0.27.2"}, "fixable"]
+  ],
+  "known": [
+    {"slug": "proxies", "message": "TypeError: Client.__init__() got an unexpected keyword argument 'proxies'", "final": "TypeError: Client.__init__() got an unexpected keyword argument 'proxies'", "fix": ["httpx<0.28"]},
+    {"slug": "cached", "message": "ImportError: cannot import name 'cached_download' from 'huggingface_hub'", "final": "RuntimeError: Failed to import diffusers.pipelines because of the following error", "fix": ["huggingface-hub<0.26"]}
+  ],
+  "errors": [
+    ["Traceback (most recent call last):\n  File \"/home/me/app.py\", line 3\nTypeError: Client.__init__() got an unexpected keyword argument 'proxies'", [["proxies", true]]],
+    ["ImportError: cannot import name 'cached_download' from 'huggingface_hub' (/usr/lib/python3/site-packages/huggingface_hub/__init__.py)", [["cached", true]]],
+    ["got an unexpected keyword argument 'proxies' in Client.__init__", [["proxies", false]]],
+    ["ImportError: cannot import name 'other_thing' from 'somewhere'", []],
+    ["", []]
+  ]
+}

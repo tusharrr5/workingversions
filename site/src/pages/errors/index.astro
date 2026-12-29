@@ -1,0 +1,10 @@
+---
+import Base from '../../layouts/Base.astro';
+import { headline, link, seen } from '../../lib/data.ts';
+---
+<Base title="AI library import errors and their fixes" description={`${seen.length} errors from mismatched versions of Transformers, PyTorch, huggingface-hub and other AI libraries, each with a fix that passed a clean install.`}
+  path="/errors/" crumbs={[['Home', '/'], ['Errors', '/errors/']]}>
+  <h1>Errors that come from mismatched versions</h1>
+  <p class="lead">Each of these happened in our own test runs, so the cause and the fix are proven. Stuck on one that is not listed? <a href={link('/')}>Paste it into the checker</a>.</p>
+  {seen.length ? <ul class="rows">{seen.map((p) => <li><a href={link(`/errors/${p.slug}/`)}>{headline(p)}</a><p class="soft">{p.fixes[0]?.fix.length ? `Fixed by ${p.fixes[0].fix.join(' and ')}` : 'Fixed by changing one of the two versions'}</p><span class="side">{p.sets.length} {p.sets.length === 1 ? 'set' : 'sets'}</span></li>)}</ul> : <p>No failures recorded yet.</p>}
+</Base>

@@ -1,0 +1,48 @@
+---
+import Base from '../layouts/Base.astro';
+import Command from '../components/Command.astro';
+import { absolute, brand, link, pairs } from '../lib/data.ts';
+
+const run = `uvx --from git+https://github.com/${brand.repo} ${brand.command}`;
+const api = absolute('/api/v1');
+const sample = pairs.find((pair) => pair.name === 'transformers--huggingface-hub') ?? pairs[0];
+const files = [
+  ['index.json', 'Every tested version of every library, and the list of pairs'],
+  [`pairs/${sample?.name}.json`, 'All results for one pair. The key is both versions joined with |'],
+  [`locks/${sample?.name}.json`, 'The exact versions of every package in those sets'],
+  ['errors.json', 'Known errors with their causes and proven fixes'],
+  ['recipes.json', 'Sets that work today, ready to install'],
+  ['broken.json', 'Releases that broke something'],
+];
+---
+<Base title="Check AI library versions from your terminal, CI or API" description="Check requirements.txt from the command line, stop bad upgrades in GitHub Actions, give your coding agent tested versions, or use the free JSON API."
+  path="/tools/" crumbs={[['Home', '/'], ['Tools', '/tools/']]}>
+  <h1>Use the results where you work</h1>
+  <p class="lead">Everything here is free and needs no account. Your version list stays on your machine: the tools download the results and compare them there.</p>
+
+  <h2>Command line</h2>
+  <p>With <a href="https://docs.astral.sh/uv/">uv</a> installed, there is nothing else to set up. Leave out the file name to check what is installed in the current project.</p>
+  <Command text={`${run} check requirements.txt`} />
+  <p>It reads requirements files, uv.lock, poetry.lock and pip freeze. It exits with an error when a pair is known to fail, so it works in scripts. Add <code>--json</code> for output a program can read.</p>
+  <p>Stuck on an error? Pipe it in:</p>
+  <Command text={`python app.py 2>&1 | ${run} explain -`} />
+
+  <h2 id="github-action">GitHub Action</h2>
+  <p>Stop a pull request that brings in versions known to fail together.</p>
+  <Command text={`- uses: actions/checkout@v7\n- uses: ${brand.repo}@main\n  with:\n    file: requirements.txt`} />
+
+  <h2 id="mcp">Coding agents</h2>
+  <p>Coding agents often suggest versions from memory that no longer fit together. This MCP server lets them look up tested sets instead. For Claude Code:</p>
+  <Command text={`claude mcp add ${brand.command} -- ${run} mcp`} />
+  <p>For Cursor, VS Code and other clients, add this to the MCP settings:</p>
+  <Command text={JSON.stringify({ mcpServers: { [brand.command]: { command: 'uvx', args: ['--from', `git+https://github.com/${brand.repo}`, brand.command, 'mcp'] } } }, null, 2)} />
+  <p>There is also an <a href={link('/llms.txt')}>llms.txt</a> that explains the site to language models.</p>
+
+  <h2 id="api">JSON API</h2>
+  <p>Plain files with no key and no rate limit of ours. Fetch them at most once an hour, because they change about once a day.</p>
+  <table class="table stack">
+    <thead><tr><th scope="col">File</th><th scope="col">What is in it</th></tr></thead>
+    <tbody>{files.map(([file, about]) => <tr><td><a href={`${api}/${file}`}><code>/api/v1/{file}</code></a></td><td>{about}</td></tr>)}</tbody>
+  </table>
+  <p>The results are under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Use them anywhere, and link back here.</p>
+</Base>

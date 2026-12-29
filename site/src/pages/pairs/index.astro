@@ -1,0 +1,18 @@
+---
+import Base from '../../layouts/Base.astro';
+import { allCells, axes, libraries, link, number, pairs, versions } from '../../lib/data.ts';
+import { tally } from '../../lib/words.ts';
+
+const names = Object.keys(libraries).filter((name) => pairs.some((pair) => pair.a === name || pair.b === name));
+---
+<Base title="AI library compatibility tables" description={`${pairs.length} compatibility tables for PyTorch, Transformers, PEFT, TRL, Diffusers, LangChain, OpenAI and more, from ${number(allCells.length)} real installs.`}
+  path="/pairs/" crumbs={[['Home', '/'], ['Library pairs', '/pairs/']]}>
+  <h1>AI libraries that have to agree with each other</h1>
+  <p class="lead">Pick two libraries to see which of their versions work together. Popular versions and the newest releases are tested.</p>
+  <ul class="rows">{pairs.map((pair) => {
+    const { rows, columns } = axes(pair);
+    return <li><a href={link(`/pairs/${pair.slug}/`)}>{pair.a} and {pair.b}</a><p class="soft">{tally(Object.values(pair.cells))}</p><span class="side">{rows.length} × {columns.length} versions</span></li>;
+  })}</ul>
+  <h2>By library</h2>
+  <ul class="rows">{names.map((name) => <li><a href={link(`/libraries/${name}/`)}>{name}</a><p class="soft">{libraries[name].about}</p><span class="side">{versions[name] && `${number(versions[name].downloads)} downloads a month`}</span></li>)}</ul>
+</Base>

@@ -174,8 +174,10 @@ class Investigation:
         tried = {self.lock.id}
         for uploaded, pin in sorted(dated):
             next_day = datetime.fromisoformat(uploaded.replace("Z", "+00:00")) + timedelta(days=1)
+            # Everything that existed by then, so packages needed by either library go back as well.
+            existing = [other for when, other in dated if when[:10] <= uploaded[:10]]
             try:
-                era = self.lab.resolve([pin, *self.extras], before=next_day.strftime("%Y-%m-%dT00:00:00Z"))
+                era = self.lab.resolve([*existing, *self.extras], before=next_day.strftime("%Y-%m-%dT00:00:00Z"))
                 lock = self.lab.resolve(self.requirements, prefer=era)
             except (Conflict, Untestable):
                 continue

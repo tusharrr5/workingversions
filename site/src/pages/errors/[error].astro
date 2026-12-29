@@ -1,0 +1,58 @@
+---
+import Base from '../../layouts/Base.astro';
+import Command from '../../components/Command.astro';
+import { absolute, brand, breakages, day, headline, link, recipes, seen } from '../../lib/data.ts';
+import { cut, install, list, names } from '../../lib/words.ts';
+
+export const getStaticPaths = () => seen.map((p) => ({ params: { error: p.slug }, props: { p } }));
+interface Props { p: (typeof seen)[number] }
+const { p } = Astro.props;
+const name = headline(p);
+const path = `/errors/${p.slug}/`;
+const fixes = p.fixes.filter((f) => f.fix.length);
+const causes = [...new Map(p.fixes.flatMap((f) => f.causes).map((c) => [`${c.package} ${c.first_bad}`, c])).values()];
+const best = p.sets.find((s) => s.cell.fix?.length) ?? p.sets[0];
+const affected = [...new Map(p.sets.map((s) => [s.pair.slug, s.pair])).values()];
+const inRecipes = recipes.filter((r) => r.history.some((h) => h.error === p.slug));
+const answer = fixes.length ? `Pin ${list(fixes[0].fix)}` : 'Change one of the two versions';
+const last = p.sets.reduce((d, s) => (s.cell.tested > d ? s.cell.tested : d), p.first_seen);
+const description = cut(`${answer} to fix "${cut(p.message.split('\n')[0], 70)}". Tested in clean installs, with the release that caused it and every affected version.`, 158);
+const schema = [{ '@type': 'TechArticle', headline: cut(name, 108), description, url: absolute(path), datePublished: p.first_seen, dateModified: last, author: { '@type': 'Organization', name: brand.name, url: absolute('/') } }];
+---
+<Base title={cut(p.message.split('\n')[0] || p.type, 64)} description={description} path={path} schema={schema} crumbs={[['Home', '/'], ['Errors', '/errors/'], [cut(name, 60), path]]}>
+  <h1 class="long">{name}</h1>
+  {fixes.length > 0 ? <>
+    <p class="lead">{answer} and it goes away. {causes.length > 0 && `${list(causes.map((c) => `${c.package} ${c.first_bad}`))} caused it.`}</p>
+    <Command text={install(fixes[0].fix)} />
+    {fixes.length > 1 && <><p>In other sets, a different pin was the one that worked:</p>{fixes.slice(1, 4).map((f) => <Command text={install(f.fix)} />)}</>}
+  </> : <p class="lead">No extra pin fixes this one. The two libraries below do not fit together at these versions, so change one of them.</p>}
+
+  {causes.length > 0 && <section>
+    <h2>What changed</h2>
+    <table class="table stack">
+      <thead><tr><th scope="col">Package</th><th scope="col">Last version that works</th><th scope="col">First version that fails</th><th scope="col">Released</th></tr></thead>
+      <tbody>{causes.map((c) => <tr><th scope="row">{c.package}</th><td><span class="hush">works: </span>{c.last_good}</td><td>{c.first_bad} <span class="soft">fails</span></td><td class="soft">{c.released && day(c.released)}</td></tr>)}</tbody>
+    </table>
+  </section>}
+
+  {p.sets.length > 0 && <section>
+    <h2>Versions where this happens</h2>
+    <table class="table stack">
+      <thead><tr><th scope="col">Versions</th><th scope="col">Fails when you</th><th scope="col">Result</th></tr></thead>
+      <tbody>{p.sets.slice(0, 25).map((s) => <tr><td><a href={`${link(`/pairs/${s.pair.slug}/`)}#${s.a}+${s.b}`}>{s.pair.a} {s.a} with {s.pair.b} {s.b}</a></td><td>{s.cell.step}</td><td>{s.cell.fix?.length ? `Works with ${list(s.cell.fix)}` : names[s.cell.verdict]}</td></tr>)}</tbody>
+    </table>
+    {p.sets.length > 25 && <p class="soft">And {p.sets.length - 25} more. See {affected.map((pair) => <><a href={link(`/pairs/${pair.slug}/`)}>{pair.a} and {pair.b}</a>{' '}</>)}</p>}
+  </section>}
+  {inRecipes.length > 0 && <p>It also showed up in {inRecipes.map((r) => <><a href={link(`/recipes/${r.slug}/`)}>{r.title}</a>{' '}</>)}</p>}
+
+  <section>
+    <h2>Full error</h2>
+    <pre class="trace" tabindex="0">{p.traceback || name}</pre>
+  </section>
+
+  {best?.cell.trace && best.cell.trace.length > 0 && <section>
+    <h2>How the agent found the {fixes.length ? 'fix' : 'answer'}</h2>
+    <p>For {best.pair.a} {best.a} with {best.pair.b} {best.b}:</p>
+    <ol class="steps">{best.cell.trace.slice(0, 30).map((s) => <li>{s.action}: {s.result}</li>)}</ol>
+  </section>}
+</Base>

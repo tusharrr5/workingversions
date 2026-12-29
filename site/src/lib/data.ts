@@ -1,0 +1,111 @@
+/** Everything the pages show, read from the test results at build time. */
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { compare, minor, type Verdict } from './match.ts';
+
+const root = join(process.cwd(), '..');
+function read<T>(path: string, fallback: T): T {
+  const file = join(root, path);
+  return existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : fallback;
+}
+
+export interface Cause { package: string; last_good: string; first_bad: string; released: string }
+export interface Step { action: string; result: string; pins?: string[] }
+export interface Cell {
+  verdict: Verdict; raw: string; tested: string; lock?: string; fixed_lock?: string; reason?: string;
+  step?: string; error?: string; fix?: string[]; causes?: Cause[]; trace?: Step[]; run?: string;
+  ranks?: { rules?: number[]; model?: number[] };
+}
+export interface Pair { a: string; b: string; probe: string; with: string[]; checked: string; cells: Record<string, Cell>; slug: string; name: string }
+export interface Problem {
+  slug: string; signature: string; type: string; message: string; final: string; packages: string[]; traceback: string;
+  step: string; first_seen: string; fixes: { fix: string[]; causes: Cause[] }[];
+}
+interface Library { title: string; about: string }
+interface Listed { version: string; released: string; share: number }
+
+export const brand = read('src/compatlab/brand.json', { name: '', command: '', origin: '', base: '', repo: '', analytics: '' });
+const catalog = read('src/compatlab/catalog.json', { libraries: {} as Record<string, Library>, pairs: [] as Pair[], recipes: {} as Record<string, { title: string; packages: string[]; probe: string }> });
+export const libraries = catalog.libraries;
+export const versions = read('data/versions.json', { libraries: {} as Record<string, { downloads: number; versions: Listed[] }> }).libraries;
+
+export const pairs: Pair[] = catalog.pairs
+  .map(({ a, b }) => ({ ...read(`data/pairs/${a}--${b}.json`, { cells: {} } as Pair), slug: `${a}-${b}`, name: `${a}--${b}` }))
+  .filter((pair) => Object.keys(pair.cells).length > 0);
+export const locksOf = (name: string) => read(`data/locks/${name}.json`, { locks: {} as Record<string, string[]> }).locks;
+
+const book = read('data/errors.json', { errors: {} as Record<string, Omit<Problem, 'slug'>> }).errors;
+export const problems: Problem[] = Object.entries(book).map(([slug, entry]) => ({ slug, ...entry }));
+export const problem = (slug?: string) => problems.find((p) => p.slug === slug);
+
+const tried = read('data/recipes.json', { recipes: {} as Record<string, { history: Cell[] }> }).recipes;
+const recipeLocks = locksOf('recipes');
+export const recipes = Object.entries(catalog.recipes)
+  .filter(([slug]) => tried[slug])
+  .map(([slug, recipe]) => {
+    const history = tried[slug].history;
+    const good = history.find((run) => run.raw === 'works' || run.raw === 'fixable');
+    const lock = good ? recipeLocks[good.fixed_lock ?? good.lock ?? ''] ?? [] : [];
+    const main = recipe.packages.map((name) => lock.find((pin) => pin.startsWith(`${name}==`)) ?? name).map(publicPin);
+    return { slug, ...recipe, history, good, lock: lock.map(publicPin), main };
+  });
+
+export function publicPin(pin: string) { return pin.replace(/\+.*$/, ''); }
+export const link = (path = '/') => `${brand.base}${path}`;
+export const absolute = (path = '/') => `${brand.origin}${brand.base}${path}`;
+export const title = (name: string) => libraries[name]?.title ?? name;
+export const source = `https://github.com/${brand.repo}`;
+export const number = (n: number) => n.toLocaleString('en-US');
+export function day(date: string) {
+  return new Date(`${date}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+}
+
+export const count = (cells: Cell[], verdict: Verdict) => cells.filter((cell) => cell.verdict === verdict).length;
+export const allCells = pairs.flatMap((pair) => Object.values(pair.cells));
+export const latestDay = allCells.reduce((last, cell) => (cell.tested > last ? cell.tested : last), '');
+export const good = (cell?: Cell) => cell?.verdict === 'works' || cell?.verdict === 'fixable';
+
+/** What a test does, read from the test itself so the page cannot drift from the code. */
+const tests = readFileSync(join(root, 'src/compatlab/probes.py'), 'utf8').split(/^def /m);
+export const stepsOf = (probe: string) => [...(tests.find((part) => part.startsWith(`${probe}(`)) ?? '').matchAll(/step\("([^"]+)"\)/g)].map((found) => found[1]);
+
+/** The versions of both libraries that this pair has results for, newest first. */
+export function axes(pair: Pair) {
+  const keys = Object.keys(pair.cells).map((key) => key.split('|'));
+  const sorted = (i: number) => [...new Set(keys.map((key) => key[i]))].sort((x, y) => compare(y, x));
+  return { rows: sorted(0), columns: sorted(1) };
+}
+
+/** "2.5 to 2.16", or "2.5, 2.7 to 2.9" when something in between does not work. */
+export function ranges(all: string[], ok: (version: string) => boolean) {
+  const runs: string[][] = [];
+  let open = false;
+  for (const version of [...all].sort(compare)) {
+    if (ok(version)) { if (open) runs[runs.length - 1].push(version); else runs.push([version]); }
+    open = ok(version);
+  }
+  return runs.map((run) => (run.length > 1 ? `${minor(run[0])} to ${minor(run[run.length - 1])}` : minor(run[0]))).join(', ');
+}
+
+/** Every release that broke at least one set we tested, newest first. */
+export const breakages = (() => {
+  const found = new Map<string, { package: string; version: string; released: string; last_good: string; sets: number; errors: Set<string>; pairs: Set<string> }>();
+  for (const pair of pairs) for (const cell of Object.values(pair.cells)) for (const cause of cell.causes ?? []) {
+    const key = `${cause.package} ${cause.first_bad}`;
+    const entry = found.get(key) ?? { package: cause.package, version: cause.first_bad, released: cause.released, last_good: cause.last_good, sets: 0, errors: new Set(), pairs: new Set() };
+    entry.sets += 1;
+    if (cell.error) entry.errors.add(cell.error);
+    entry.pairs.add(pair.slug);
+    found.set(key, entry);
+  }
+  return [...found.values()].sort((x, y) => y.released.localeCompare(x.released) || y.sets - x.sets);
+})();
+
+/** Where an error showed up. */
+export function sightings(slug: string) {
+  return pairs.flatMap((pair) => Object.entries(pair.cells).filter(([, cell]) => cell.error === slug && cell.verdict !== 'unknown')
+    .map(([key, cell]) => ({ pair, a: key.split('|')[0], b: key.split('|')[1], cell })));
+}
+export const seen = problems.map((p) => ({ ...p, sets: sightings(p.slug) })).filter((p) => p.sets.length || recipes.some((r) => r.history.some((h) => h.error === p.slug)))
+  .sort((x, y) => y.sets.length - x.sets.length);
+export const headline = (p: Problem) => `${p.type}: ${p.message.split('\n')[0]}`.replace(/\s*\([^()\s]*\.(?:py|so)\)/g, '').replace(/:\s*$/, '');

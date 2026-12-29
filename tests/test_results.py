@@ -95,6 +95,18 @@ def test_new_sets_come_first_and_known_ones_carry_their_lock(tmp_path):
     assert sum(len(s) for s in plan(CATALOG, VERSIONS, tmp_path, budget=9, shards=3)) == 5
 
 
+def test_failing_sets_can_be_tried_again_from_scratch(tmp_path):
+    found = [
+        result("1.0", "1.0", "works"),
+        result("1.0", "2.0", "breaks", error=FAILED),
+        result("2.0", "1.0", "fixable", fix=[]),
+    ]
+    merge(CATALOG, tmp_path, found)
+    [jobs] = plan(CATALOG, VERSIONS, tmp_path, budget=9, shards=1, only="failing")
+    assert [(j["a"], j["b"]) for j in jobs] == [("1.0", "2.0"), ("2.0", "1.0")]
+    assert not any("last" in j for j in jobs)
+
+
 def test_every_test_named_in_the_catalog_exists():
     folder = Path(compatlab.__file__).parent
     catalog = json.loads((folder / "catalog.json").read_text())

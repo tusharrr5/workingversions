@@ -123,24 +123,30 @@ def refresh(catalog: dict, data: Path, releases: Releases) -> dict:
 # ---------------------------------------------------------------- what to test tonight
 
 
+def _without_answer(cell: dict | None) -> bool:
+    return bool(cell) and (cell["raw"] in ("breaks", "unknown") or (cell["raw"] == "fixable" and not cell.get("fix")))
+
+
 def plan(catalog: dict, versions: dict, data: Path, *, budget: int, shards: int, only: str = "") -> list[list[dict]]:
     """New sets first, then unanswered ones, then the most used and the longest untested."""
     share = {(name, v["version"]): v["share"] for name, lib in versions["libraries"].items() for v in lib["versions"]}
     jobs = []
     for pair in catalog["pairs"]:
         name = name_of(pair)
-        if only and only != name:
+        if only not in ("", "failing", name):
             continue
         cells = (load(data / "pairs" / f"{name}.json") or {}).get("cells", {})
         for a in versions["libraries"][pair["a"]]["versions"]:
             for b in versions["libraries"][pair["b"]]["versions"]:
                 old = cells.get(f"{a['version']}|{b['version']}")
+                if only == "failing" and not _without_answer(old):
+                    continue
                 job = {
                     "pair": name, "a": a["version"], "b": b["version"], "probe": pair["probe"],
                     "pins": [f"{pair['a']}=={a['version']}", f"{pair['b']}=={b['version']}"],
                     "extras": pair["with"], "cost": 4 if pair.get("heavy") else 1,
                 }  # fmt: skip
-                if old and old["raw"] in KNOWN and old.get("lock"):
+                if old and old["raw"] in KNOWN and old.get("lock") and only != "failing":
                     job["last"] = old["lock"]
                 used = share[pair["a"], a["version"]] * share[pair["b"], b["version"]]
                 jobs.append((job, old, used))

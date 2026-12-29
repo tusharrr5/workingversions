@@ -21,6 +21,7 @@ from .releases import PYTHON, Releases
 
 PROBES = Path(__file__).with_name("probes.py")
 PROBE_TIMEOUT = 300
+TORCH = ("torch", "torchvision", "torchaudio")
 PIN = re.compile(r"^([A-Za-z0-9][A-Za-z0-9._-]*)==([^\s;]+)")
 
 # Problems with the machine or the network. They say nothing about versions.
@@ -103,6 +104,8 @@ class Lab:
         lines = list(requirements)
         if before:
             command += ["--exclude-newer", before]
+            for name in TORCH:
+                command += ["--exclude-newer-package", f"{name}=2099-01-01T00:00:00Z"]
             lines += self._torch_ceilings(requirements, before)
         with tempfile.TemporaryDirectory(dir=self.workdir) as folder:
             output = Path(folder, "lock.txt")
@@ -122,10 +125,10 @@ class Lab:
         raise Untestable(f"The installer stopped: {done.stderr.strip()[-300:]}")
 
     def _torch_ceilings(self, requirements: list[str], before: str) -> list[str]:
-        """PyTorch's own index has no upload dates, so hold its packages back by hand."""
+        """PyTorch's own index lists builds later than PyPI does, so hold its packages back by PyPI's dates."""
         pinned = {m[1] for m in map(PIN.match, requirements) if m}
         ceilings = []
-        for name in ("torch", "torchvision", "torchaudio"):
+        for name in TORCH:
             if name not in pinned and (newest := self.releases.newest_before(name, before)):
                 ceilings.append(f"{name}<={newest}" if name in requirements or name == "torch" else "")
         return [line for line in ceilings if line]

@@ -1,0 +1,31 @@
+---
+import { axes, title, type Pair } from '../lib/data.ts';
+import { names, marks } from '../lib/words.ts';
+
+interface Props { pair: Pair }
+const { pair } = Astro.props;
+const { rows, columns } = axes(pair);
+const used = (['works', 'fixable', 'breaks', 'conflict', 'unknown'] as const).filter((v) => Object.values(pair.cells).some((c) => c.verdict === v));
+---
+<div class="fit" data-grid={pair.name} data-a={pair.a} data-b={pair.b}>
+  <ul class="legend">{used.map((v) => <li><span class="cell" data-v={v} aria-hidden="true">{marks[v]}</span>{names[v]}</li>)}</ul>
+  <div class="scroll">
+    <table class="grid">
+      <caption class="hush">{title(pair.a)} versions in rows, {title(pair.b)} versions in columns</caption>
+      <thead><tr><th scope="col">{pair.a} ↓ {pair.b} →</th>{columns.map((v) => <th scope="col" data-col={v}><span>{v}</span></th>)}</tr></thead>
+      <tbody>
+        {rows.map((a) => (
+          <tr>
+            <th scope="row" data-row={a}>{a}</th>
+            {columns.map((b) => {
+              const cell = pair.cells[`${a}|${b}`];
+              return <td>{cell && <button type="button" class="cell" data-v={cell.verdict} data-key={`${a}|${b}`} aria-pressed="false" aria-label={`${pair.a} ${a} with ${pair.b} ${b}: ${names[cell.verdict]}`}>{marks[cell.verdict]}</button>}</td>;
+            })}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
+  <div class="answers" data-answers aria-live="polite"><p class="soft">Pick a square to see the details, the fix and the exact versions.</p></div>
+</div>
+<script src="../scripts/check.ts"></script>

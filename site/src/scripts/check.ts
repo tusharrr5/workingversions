@@ -1,0 +1,154 @@
+/** The checker on the home page and the clickable grids. */
+import { findErrors, plan, readVersions, settle, type Index, type KnownError, type Pin, type Result } from '../lib/match.ts';
+import { names, order } from '../lib/words.ts';
+
+const { base = '', repo = '' } = document.body.dataset;
+const files = new Map<string, Promise<any>>();
+function get<T>(path: string): Promise<T> {
+  if (!files.has(path)) {
+    const file = fetch(`${base}/api/v1/${path}`).then((reply) => { if (!reply.ok) throw new Error(String(reply.status)); return reply.json(); });
+    file.catch(() => files.delete(path));
+    files.set(path, file);
+  }
+  return files.get(path)!;
+}
+
+type Child = Node | string | false | undefined;
+function el(tag: string, attributes: Record<string, string> = {}, ...children: Child[]) {
+  const node = document.createElement(tag);
+  for (const [name, value] of Object.entries(attributes)) node.setAttribute(name, value);
+  node.append(...children.filter((child): child is Node | string => Boolean(child)));
+  return node;
+}
+const command = (text: string) => el('div', { class: 'command' }, el('code', {}, text), el('button', { type: 'button', 'data-copy': text }, 'Copy'));
+const request = (a: string, va: string, b: string, vb: string) =>
+  `https://github.com/${repo}/issues/new?template=test-request.yml&title=${encodeURIComponent(`Test ${a} ${va} with ${b} ${vb}`)}&versions=${encodeURIComponent(`${a}==${va}\n${b}==${vb}`)}`;
+
+interface Shown { a: string; b: string; va: string; vb: string; result: Result; asked?: [string, string]; onGrid?: boolean }
+function answer({ a, b, va, vb, result, asked, onGrid }: Shown) {
+  const { verdict, fix = [], error, reason, step, tested } = result;
+  const pins = [`${a}==${va}`, `${b}==${vb}`];
+  const card = el('section', { class: 'answer', 'data-v': verdict }, el('span', { class: 'tag', 'data-v': verdict }, names[verdict]), el('h3', {}, `${a} ${asked?.[0] ?? va} with ${b} ${asked?.[1] ?? vb}`));
+  if (asked && (asked[0] !== va || asked[1] !== vb)) card.append(el('p', { class: 'soft' }, `Based on our test of ${a} ${va} with ${b} ${vb}, from the same minor releases.`));
+  if (verdict === 'works') card.append(el('p', {}, `They installed together and passed the test on ${tested}.`), command(`uv pip install ${pins.map((p) => `"${p}"`).join(' ')}`));
+  if (verdict === 'fixable') {
+    card.append(el('p', {}, fix.length ? `They install, then fail when you ${step}. Add ${fix.join(' and ')} and they pass.` : `They install, then fail when you ${step}. An older set of packages around them passes. Download it below.`));
+    if (fix.length) card.append(command(`uv pip install ${[...pins, ...fix].map((p) => `"${p}"`).join(' ')}`));
+  }
+  if (verdict === 'breaks') card.append(el('p', {}, `They install, then fail when you ${step}. No extra pin fixed it, so change one of the two versions.`));
+  if (verdict === 'conflict') card.append(el('p', {}, 'The installer refuses this set, because the two packages ask for different versions of something.'), el('p', { class: 'soft' }, reason ?? ''));
+  if (verdict === 'unknown') card.append(el('p', {}, 'We could not test this set fairly, so we make no claim.'), el('p', { class: 'soft' }, reason ?? ''));
+  const links = el('p', {});
+  if (error && verdict !== 'unknown') links.append(el('a', { href: `${base}/errors/${error}/` }, 'See the error and the proof'), ' ');
+  if (!onGrid) links.append(el('a', { href: `${base}/pairs/${a}-${b}/#${va}+${vb}` }, `All ${a} and ${b} versions`));
+  if (onGrid && (verdict === 'works' || verdict === 'fixable')) {
+    const button = el('button', { type: 'button', class: 'plain' }, 'Download the exact versions');
+    button.addEventListener('click', () => download(a, b, va, vb));
+    links.append(' ', button);
+  }
+  if (links.childNodes.length) card.append(links);
+  return card;
+}
+
+async function download(a: string, b: string, va: string, vb: string) {
+  const [pair, locks] = await Promise.all([get<any>(`pairs/${a}--${b}.json`), get<any>(`locks/${a}--${b}.json`)]);
+  const cell = pair.cells[`${va}|${vb}`];
+  const lines: string[] = locks.locks[cell.fixed_lock ?? cell.lock] ?? [];
+  const text = lines.map((line) => line.replace(/\+.*$/, '')).join('\n') + '\n';
+  const link = el('a', { href: URL.createObjectURL(new Blob([text], { type: 'text/plain' })), download: `requirements-${a}-${va}-${b}-${vb}.txt` });
+  link.click();
+}
+
+const note = (heading: string, ...rest: Child[]) => el('section', { class: 'answer' }, el('h3', {}, heading), ...rest);
+
+async function check(text: string): Promise<HTMLElement[]> {
+  const [index, book] = await Promise.all([get<Index>('index.json'), get<{ errors: KnownError[] }>('errors.json')]);
+  const pins: Pin[] = readVersions(text, Object.keys(index.libraries));
+  const looksLikeError = /error|exception|traceback|cannot import|no module|unexpected keyword/i.test(text);
+  const cards: HTMLElement[] = [];
+  for (const { error, exact } of looksLikeError || pins.length < 2 ? findErrors(text, book.errors) : []) {
+    cards.push(el('section', { class: 'answer', 'data-v': error.fix.length ? 'fixable' : 'breaks' },
+      el('span', { class: 'tag', 'data-v': error.fix.length ? 'fixable' : 'breaks' }, exact ? 'We know this error' : 'This looks close'),
+      el('h3', {}, error.message.split('\n')[0]),
+      error.fix.length > 0 && el('p', {}, `The fix that passed our tests: pin ${error.fix.join(' and ')}.`),
+      error.fix.length > 0 && command(`uv pip install ${error.fix.map((p) => `"${p}"`).join(' ')}`),
+      el('p', {}, el('a', { href: `${base}/errors/${error.slug}/` }, 'See which versions cause it'))));
+  }
+  const { known, missing } = plan(pins, index);
+  const shown = await Promise.all(known.map(async ({ a, b, key, asked }) => {
+    const cell = (await get<{ cells: Record<string, Result> }>(`pairs/${a}--${b}.json`)).cells[key];
+    const [va, vb] = key.split('|');
+    return cell ? { a, b, va, vb, asked, result: settle(cell, pins) } : undefined;
+  }));
+  const found = shown.filter((item) => item !== undefined).sort((x, y) => order.indexOf(x.result.verdict) - order.indexOf(y.result.verdict));
+  const fine = found.filter((item) => item.result.verdict === 'works');
+  cards.push(...found.filter((item) => item.result.verdict !== 'works' || found.length < 3).map(answer));
+  if (found.length >= 3 && fine.length) {
+    cards.push(el('section', { class: 'answer', 'data-v': 'works' }, el('span', { class: 'tag', 'data-v': 'works' }, fine.length === found.length ? 'All of it works' : `${fine.length} pairs work`),
+      el('p', {}, fine.map(({ a, b }) => `${a} with ${b}`).join(', ') + '.')));
+  }
+  for (const { a, b, asked } of missing.slice(0, 2)) {
+    cards.push(note(`We have not tested ${a} ${asked[0]} with ${b} ${asked[1]}`, el('p', {}, 'Ask for it and the agent will run it and reply on GitHub, usually within ten minutes.'), el('p', {}, el('a', { href: request(a, asked[0], b, asked[1]) }, 'Ask for this test'))));
+  }
+  if (!cards.length) {
+    cards.push(pins.length ? note('We need two libraries that we test together', el('p', {}, `We read ${pins.map((p) => `${p.name} ${p.version}`).join(', ')}. Add another library, such as torch or transformers.`), el('p', {}, el('a', { href: `${base}/pairs/` }, 'See every pair we test')))
+      : note(looksLikeError ? 'We have not seen this error in our tests' : 'We could not find any versions in that', el('p', {}, looksLikeError ? 'Paste your versions as well, from pip freeze, and we can check those.' : 'Try something like "transformers 4.44.2, huggingface-hub 2.8.0", or paste your requirements file.')));
+  }
+  return cards;
+}
+
+const form = document.querySelector<HTMLFormElement>('form[data-checker]');
+if (form) {
+  const box = form.querySelector('textarea')!;
+  const button = form.querySelector('button')!;
+  const place = document.querySelector<HTMLElement>('[data-results]')!;
+  const go = async () => {
+    if (!box.value.trim()) { box.focus(); return; }
+    button.disabled = true;
+    try { place.replaceChildren(...(await check(box.value))); } catch { place.replaceChildren(note('We could not load the test results', el('p', {}, 'Check your connection and press Check again.'))); }
+    button.disabled = false;
+    history.replaceState(null, '', box.value.length < 400 ? `?q=${encodeURIComponent(box.value)}` : location.pathname);
+  };
+  form.addEventListener('submit', (event) => { event.preventDefault(); void go(); });
+  box.addEventListener('keydown', (event) => { if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) void go(); });
+  box.addEventListener('focus', () => void get('index.json').catch(() => {}), { once: true });
+  for (const example of document.querySelectorAll<HTMLButtonElement>('[data-example]')) example.addEventListener('click', () => { box.value = example.dataset.example!; void go(); });
+  const asked = new URLSearchParams(location.search).get('q');
+  if (asked) { box.value = asked; void go(); }
+}
+
+for (const grid of document.querySelectorAll<HTMLElement>('[data-grid]')) {
+  const { a = '', b = '', grid: name = '' } = grid.dataset;
+  const place = grid.querySelector<HTMLElement>('[data-answers]')!;
+  const pick = async (cell: HTMLButtonElement, move = false) => {
+    const [va, vb] = cell.dataset.key!.split('|');
+    grid.querySelectorAll('[aria-pressed="true"]').forEach((old) => old.setAttribute('aria-pressed', 'false'));
+    grid.querySelectorAll('.lit').forEach((old) => old.classList.remove('lit'));
+    cell.setAttribute('aria-pressed', 'true');
+    grid.querySelector(`[data-row="${va}"]`)?.classList.add('lit');
+    grid.querySelector(`[data-col="${vb}"]`)?.classList.add('lit');
+    try {
+      const pair = await get<{ cells: Record<string, Result> }>(`pairs/${name}.json`);
+      place.replaceChildren(answer({ a, b, va, vb, result: pair.cells[`${va}|${vb}`], onGrid: true }));
+    } catch { place.replaceChildren(note('We could not load this result', el('p', {}, 'Check your connection and pick the square again.'))); }
+    if (move) cell.scrollIntoView({ block: 'center', inline: 'center' });
+  };
+  grid.addEventListener('click', (event) => {
+    const cell = (event.target as Element).closest<HTMLButtonElement>('button[data-key]');
+    if (!cell) return;
+    history.replaceState(null, '', `#${cell.dataset.key!.replace('|', '+')}`);
+    void pick(cell);
+  });
+  grid.addEventListener('keydown', (event) => {
+    const cell = (event.target as Element).closest<HTMLButtonElement>('button[data-key]');
+    const [down, across] = ({ ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] } as Record<string, number[]>)[event.key] ?? [];
+    if (!cell || down === undefined) return;
+    const row = cell.closest('tr')!;
+    const column = [...row.children].indexOf(cell.closest('td')!);
+    const next = (row.parentElement!.children[[...row.parentElement!.children].indexOf(row) + down]?.children[column + across] as HTMLElement | undefined)?.querySelector<HTMLButtonElement>('button');
+    if (next) { event.preventDefault(); next.focus(); }
+  });
+  const wanted = decodeURIComponent(location.hash.slice(1)).replace('+', '|');
+  const cell = wanted.includes('|') ? grid.querySelector<HTMLButtonElement>(`[data-key="${CSS.escape(wanted)}"]`) : null;
+  if (cell) void pick(cell, true);
+}

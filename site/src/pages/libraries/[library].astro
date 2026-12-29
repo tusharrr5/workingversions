@@ -1,0 +1,36 @@
+---
+import Base from '../../layouts/Base.astro';
+import { axes, breakages, day, good, libraries, link, number, pairs, ranges, title, versions } from '../../lib/data.ts';
+import { compare } from '../../lib/match.ts';
+import { cut, list } from '../../lib/words.ts';
+
+export const getStaticPaths = () => Object.keys(libraries).filter((name) => pairs.some((pair) => pair.a === name || pair.b === name)).map((library) => ({ params: { library } }));
+const { library } = Astro.params as { library: string };
+const mine = pairs.filter((pair) => pair.a === library || pair.b === library);
+const partner = (pair: (typeof pairs)[number]) => (pair.a === library ? pair.b : pair.a);
+const listed = new Map((versions[library]?.versions ?? []).map((v) => [v.version, v]));
+const all = [...new Set(mine.flatMap((pair) => (pair.a === library ? axes(pair).rows : axes(pair).columns)))].sort((x, y) => compare(y, x));
+const fits = (pair: (typeof pairs)[number], version: string) => {
+  const { rows, columns } = axes(pair);
+  const first = pair.a === library;
+  const cell = (other: string) => pair.cells[first ? `${version}|${other}` : `${other}|${version}`];
+  const others = (first ? columns : rows).filter(cell);
+  return others.length ? ranges(others, (other) => good(cell(other))) || 'nothing tested' : '';
+};
+const broke = breakages.filter((b) => b.package === library);
+const path = `/libraries/${library}/`;
+const partners = mine.map(partner);
+---
+<Base title={`${library} compatibility: versions that work`} path={path} description={cut(`Every popular ${library} version and the versions of ${list(partners.slice(0, 4))} it works with, from real installs on Linux with Python 3.12.`, 158)}
+  crumbs={[['Home', '/'], ['Library pairs', '/pairs/'], [title(library), path]]}>
+  <h1>What works with each {title(library)} version</h1>
+  <p class="lead">{libraries[library].about}. {versions[library] && `People downloaded it ${number(versions[library].downloads)} times last month.`} The table shows the versions of other libraries that passed our tests with it.</p>
+  <div class="scroll"><table class="table">
+    <thead><tr><th scope="col">{library}</th><th scope="col">Released</th>{mine.map((pair) => <th scope="col"><a href={link(`/pairs/${pair.slug}/`)}>{partner(pair)}</a></th>)}</tr></thead>
+    <tbody>{all.map((version) => <tr><th scope="row">{version}</th><td class="soft" style="white-space:nowrap">{listed.get(version) && day(listed.get(version)!.released)}</td>{mine.map((pair) => <td>{fits(pair, version)}</td>)}</tr>)}</tbody>
+  </table></div>
+  {broke.length > 0 && <section>
+    <h2>{title(library)} releases that broke something</h2>
+    <ul class="rows">{broke.map((b) => <li><a href={`${link('/broken/')}#${b.package}-${b.version}`}>{b.package} {b.version}</a><p class="soft">Last good version: {b.last_good}. Broke {b.sets} tested {b.sets === 1 ? 'set' : 'sets'}.</p><span class="side">{day(b.released)}</span></li>)}</ul>
+  </section>}
+</Base>

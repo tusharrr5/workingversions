@@ -1,0 +1,76 @@
+---
+import Base from '../../layouts/Base.astro';
+import Command from '../../components/Command.astro';
+import Grid from '../../components/Grid.astro';
+import { absolute, axes, brand, day, good, headline, link, number, pairs, publicPin, ranges, seen, stepsOf, title, type Pair } from '../../lib/data.ts';
+import { cut, install, list, tally } from '../../lib/words.ts';
+
+export const getStaticPaths = () => pairs.map((pair) => ({ params: { pair: pair.slug }, props: { pair } }));
+interface Props { pair: Pair }
+const { pair } = Astro.props;
+const { a, b } = pair;
+const cells = Object.values(pair.cells);
+const { rows, columns } = axes(pair);
+const at = (x: string, y: string) => pair.cells[`${x}|${y}`];
+const sets = rows.flatMap((x) => columns.map((y) => ({ x, y, cell: at(x, y) }))).filter(({ cell }) => cell);
+const newest = sets.find(({ cell }) => cell.verdict === 'works') ?? sets.find(({ cell }) => good(cell));
+const pins = newest ? [`${a}==${newest.x}`, `${b}==${newest.y}`, ...(newest.cell.fix ?? [])] : [];
+const errors = seen.map((p) => ({ p, sets: p.sets.filter((s) => s.pair.slug === pair.slug) })).filter((e) => e.sets.length).sort((x, y) => y.sets.length - x.sets.length);
+const related = pairs.filter((other) => other !== pair && [other.a, other.b].some((name) => name === a || name === b));
+const path = `/pairs/${pair.slug}/`;
+const last = cells.reduce((d, cell) => (cell.tested > d ? cell.tested : d), '');
+const steps = stepsOf(pair.probe);
+const bad = (x: string, y: string) => { const cell = at(x, y); return Boolean(cell && (cell.verdict === 'breaks' || cell.verdict === 'conflict')); };
+const description = cut(`Which ${a} version works with which ${b} version? ${number(cells.length)} combinations installed and run${newest ? `. Newest working set: ${a} ${newest.x} with ${b} ${newest.y}` : ''}.`, 158);
+const schema = [{
+  '@type': 'Dataset', name: `${title(a)} and ${title(b)} compatible versions`, description: `${description} Tested on Linux x86-64 with Python 3.12.`, url: absolute(path), dateModified: last,
+  license: 'https://creativecommons.org/licenses/by/4.0/', isAccessibleForFree: true, creator: { '@type': 'Organization', name: brand.name, url: absolute('/') },
+  distribution: [{ '@type': 'DataDownload', encodingFormat: 'application/json', contentUrl: absolute(`/api/v1/pairs/${pair.name}.json`) }],
+}];
+---
+<Base title={`${a} and ${b} compatible versions`} description={description} path={path} image={`/og/pairs/${pair.slug}.png`} schema={schema}
+  crumbs={[['Home', '/'], ['Library pairs', '/pairs/'], [`${title(a)} and ${title(b)}`, path]]}>
+  <h1>Which {title(a)} versions work with {title(b)}?</h1>
+  <p class="lead">We installed and ran {number(cells.length)} combinations: {tally(cells)}. The last test ran on {day(last)}.</p>
+
+  {newest && <section>
+    <h2 style="margin-top:2rem">Newest set that works</h2>
+    <Command text={install(pins)} />
+  </section>}
+
+  <section>
+    <h2>Every combination</h2>
+    <Grid pair={pair} />
+  </section>
+
+  {[[a, b, rows, columns, false], [b, a, columns, rows, true]].map(([one, other, mine, theirs, flip]) => (
+    <section>
+      <h2>Find it by {one as string} version</h2>
+      <table class="table stack">
+        <thead><tr><th scope="col">Your {one as string}</th><th scope="col">Works with {other as string}</th><th scope="col">Avoid</th></tr></thead>
+        <tbody>{(mine as string[]).map((v) => {
+          const known = (theirs as string[]).filter((w) => (flip ? at(w, v) : at(v, w)));
+          const yes = ranges(known, (w) => good(flip ? at(w, v) : at(v, w)));
+          const no = ranges(known, (w) => (flip ? bad(w, v) : bad(v, w)));
+          return <tr><th scope="row">{one as string} {v}</th><td>{yes ? <><span class="hush">works with {other as string} </span>{yes}</> : <span class="soft">Nothing we tested</span>}</td><td class="soft">{no}</td></tr>;
+        })}</tbody>
+      </table>
+    </section>
+  ))}
+
+  {errors.length > 0 && <section>
+    <h2>Errors you get from the wrong pair</h2>
+    <ul class="rows">{errors.map(({ p, sets }) => <li><a href={link(`/errors/${p.slug}/`)}>{headline(p)}</a><p class="soft">{p.fixes[0]?.fix.length ? `Fixed by ${p.fixes[0].fix.join(' and ')}` : 'Fixed by changing one of the two versions'}</p><span class="side">{sets.length} {sets.length === 1 ? 'set' : 'sets'}</span></li>)}</ul>
+  </section>}
+
+  <section>
+    <h2>What we ran</h2>
+    <p>Each combination gets its own clean environment with Python 3.12 on Linux x86-64 and the CPU build of PyTorch where PyTorch is needed. uv picks everything else, as it would for you today{pair.with.length > 0 && `, together with ${list(pair.with)}`}. Then the test has to {list(steps)}. A failure only counts when it happens twice in fresh environments.</p>
+    <p>Problems that need a GPU to show up are not covered. <a href={link(`/api/v1/pairs/${pair.name}.json`)}>Get these results as JSON</a>.</p>
+  </section>
+
+  {related.length > 0 && <section>
+    <h2>Related pairs</h2>
+    <p>{related.map((other) => <><a href={link(`/pairs/${other.slug}/`)}>{other.a} and {other.b}</a>{' '}<br /></>)}</p>
+  </section>}
+</Base>

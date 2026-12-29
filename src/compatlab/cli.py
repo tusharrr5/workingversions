@@ -5,7 +5,10 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import shutil
+import subprocess
 import sys
+import urllib.error
 from pathlib import Path
 
 HERE = Path(__file__).parent
@@ -65,12 +68,59 @@ def lab_commands(argv: list[str]) -> int:
     return 0
 
 
+def installed() -> str:
+    """Versions in the environment this was called from."""
+    for command in (["uv", "pip", "freeze"], ["python3", "-m", "pip", "freeze"]):
+        if shutil.which(command[0]):
+            done = subprocess.run(command, capture_output=True, text=True)
+            if done.returncode == 0 and done.stdout.strip():
+                return done.stdout
+    return ""
+
+
+def user_commands(argv: list[str]) -> int:
+    from . import check
+
+    parser = argparse.ArgumentParser(
+        prog=BRAND["command"], description="Check AI library versions against real test runs."
+    )
+    commands = parser.add_subparsers(dest="command", required=True, metavar="check | explain")
+    for name, about in (
+        ("check", "check a requirements file, a lock file, or what is installed here"),
+        ("explain", "find the cause and the fix for an error"),
+    ):
+        command = commands.add_parser(name, help=about, description=about)
+        command.add_argument("file", nargs="?", help="a file, or - to read what you paste or pipe in")
+        command.add_argument("--json", action="store_true", help="print the full answer as JSON")
+    options = parser.parse_args(argv)
+
+    if options.file and options.file != "-":
+        try:
+            text = Path(options.file).read_text(errors="replace")
+        except OSError as problem:
+            parser.error(f"cannot read {options.file}: {problem.strerror}")
+    elif options.command == "check" and not options.file:
+        text = installed()
+    else:
+        text = sys.stdin.read()
+    try:
+        report = getattr(check, options.command)(text, check.fetch)
+    except (urllib.error.URLError, TimeoutError) as problem:
+        print(f"Could not reach {check.SITE}: {getattr(problem, 'reason', problem)}", file=sys.stderr)
+        return 3
+    if options.json:
+        print(json.dumps(report, indent=2))
+    elif options.command == "explain" and not report["errors"] and not report["results"]:
+        print(f"We have not seen this error in our tests. Known errors: {check.SITE}/errors/")
+    else:
+        print(check.write_out(report))
+    bad = any(result["verdict"] in ("breaks", "conflict", "fixable") for result in report["results"])
+    return int(bad and options.command == "check")
+
+
 def main(argv: list[str] | None = None) -> int:
     argv = sys.argv[1:] if argv is None else argv
-    if argv[:1] == ["lab"]:
-        return lab_commands(argv[1:])
-    print(f"usage: {BRAND['command']} lab ...", file=sys.stderr)
-    return 2
+    return lab_commands(argv[1:]) if argv[:1] == ["lab"] else user_commands(argv)
 
 
 if __name__ == "__main__":

@@ -1,0 +1,10 @@
+---
+import Base from '../../layouts/Base.astro';
+import { day, link, recipes } from '../../lib/data.ts';
+---
+<Base title="Working version sets for AI projects" description="Copy a requirements file that works: LoRA fine-tuning, RAG, semantic search, image generation, agents and more, tested again every night."
+  path="/recipes/" crumbs={[['Home', '/'], ['Working sets', '/recipes/']]}>
+  <h1>Start from a set that works</h1>
+  <p class="lead">Every night these sets are installed with the newest versions and put to work. If something breaks, an agent finds the pin that brings the set back.</p>
+  <ul class="rows">{recipes.map((r) => <li><a href={link(`/recipes/${r.slug}/`)}>{r.title}</a><p class="soft">{r.good ? r.main.map((pin) => pin.replace('==', ' ')).join(', ') : 'The newest versions do not work together right now'}</p><span class="side">{r.good && `Passed ${day(r.good.tested)}`}</span></li>)}</ul>
+</Base>

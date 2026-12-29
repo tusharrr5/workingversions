@@ -1,0 +1,67 @@
+---
+import Base from '../layouts/Base.astro';
+import Command from '../components/Command.astro';
+import Grid from '../components/Grid.astro';
+import { absolute, allCells, brand, breakages, count, day, headline, link, number, pairs, recipes, seen, title, type Pair } from '../lib/data.ts';
+import { install, tally } from '../lib/words.ts';
+
+// Show the grid with the most to learn from: plenty that works next to plenty that does not.
+const lesson = (pair: Pair) => { const cells = Object.values(pair.cells); return Math.min(count(cells, 'works'), 2 * (count(cells, 'breaks') + count(cells, 'fixable'))); };
+const star = [...pairs].sort((x, y) => lesson(y) - lesson(x))[0];
+const trouble = star && Object.entries(star.cells).find(([, cell]) => cell.verdict === 'fixable' || cell.verdict === 'breaks');
+const examples = [
+  trouble && [`${star.a} with ${star.b}`, trouble[0].split('|').map((v, i) => `${i ? star.b : star.a} ${v}`).join(', ')],
+  seen[0] && ['an error message', headline(seen[0])],
+  recipes[0]?.good && ['a requirements file', recipes[0].main.join('\n')],
+].filter(Boolean) as [string, string][];
+const description = 'Paste your requirements or an error and see which versions of PyTorch, Transformers, PEFT, LangChain and other AI libraries really work together.';
+const schema = [
+  { '@type': 'WebSite', name: brand.name, url: absolute('/'), description },
+  { '@type': 'WebApplication', name: brand.name, url: absolute('/'), description, applicationCategory: 'DeveloperApplication', operatingSystem: 'Any', isAccessibleForFree: true, offers: { '@type': 'Offer', price: 0, priceCurrency: 'USD' } },
+];
+---
+<Base title="Check if AI library versions work together" description={description} path="/" schema={schema}>
+  <h1>Will these versions work together?</h1>
+  <p class="lead">An agent has installed and run {number(allCells.length)} sets of Python AI libraries. Paste yours, or the error you are stuck on, and get the tested answer.</p>
+  <form class="checker" data-checker>
+    <label for="versions">Your versions or error message</label>
+    <textarea id="versions" name="q" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder={'transformers==4.44.2\nhuggingface-hub==2.8.0'}></textarea>
+    <div><span class="soft">Works with requirements.txt, pip freeze and tracebacks. Nothing leaves your browser.</span><button class="button" type="submit">Check</button></div>
+  </form>
+  {examples.length > 0 && <p class="examples"><span class="soft">Try</span>{examples.map(([name, text]) => <button type="button" class="plain" data-example={text}>{name}</button>)}</p>}
+  <div class="answers" data-results aria-live="polite"></div>
+
+  {star && <section>
+    <h2>{title(star.a)} with {title(star.b)}, version by version</h2>
+    <p>Of {Object.keys(star.cells).length} combinations, {tally(Object.values(star.cells))}. <a href={link(`/pairs/${star.slug}/`)}>Open this pair</a> or <a href={link('/pairs/')}>see all {pairs.length} pairs</a>.</p>
+    <Grid pair={star} />
+  </section>}
+
+  {seen.length > 0 && <section>
+    <h2>Errors we can explain</h2>
+    <ul class="rows">{seen.slice(0, 6).map((p) => <li><a href={link(`/errors/${p.slug}/`)}>{headline(p)}</a><p class="soft">{p.fixes[0]?.fix.length ? `Fixed by ${p.fixes[0].fix.join(' and ')}` : 'Fixed by changing one of the two versions'}</p><span class="side">{p.sets.length} {p.sets.length === 1 ? 'set' : 'sets'}</span></li>)}</ul>
+    <p style="margin-top:1rem"><a href={link('/errors/')}>All {seen.length} errors</a></p>
+  </section>}
+
+  {breakages.length > 0 && <section>
+    <h2>Releases that broke something</h2>
+    <ul class="rows">{breakages.slice(0, 5).map((b) => <li><a href={`${link('/broken/')}#${b.package}-${b.version}`}>{b.package} {b.version}</a><p class="soft">Last good version: {b.last_good}. Broke {b.sets} tested {b.sets === 1 ? 'set' : 'sets'}.</p><span class="side">{day(b.released)}</span></li>)}</ul>
+    <p style="margin-top:1rem"><a href={link('/broken/')}>Everything that broke</a></p>
+  </section>}
+
+  {recipes.some((r) => r.good) && <section>
+    <h2>Sets you can copy</h2>
+    <p>Each one is installed again every night with the newest versions and has to pass before it shows up here.</p>
+    <ul class="rows">{recipes.filter((r) => r.good).map((r) => <li><a href={link(`/recipes/${r.slug}/`)}>{r.title}</a><p class="soft">{r.main.map((pin) => pin.replace('==', ' ')).join(', ')}</p><span class="side">{day(r.good!.tested)}</span></li>)}</ul>
+  </section>}
+
+  <section>
+    <h2>Where the answers come from</h2>
+    <p>pip checks what packages say about each other. That is often wrong, so two versions can install cleanly and still crash on the first import. Here every set is installed on a clean Linux machine and has to do real work: load a model, train a step, store vectors. When it fails, an agent looks for the release that caused it and proves the fix in a second clean install.</p>
+    <p><a href={link('/how-it-works/')}>Read how it works</a></p>
+    <h3>Check from your terminal</h3>
+    <Command text={`uvx --from git+https://github.com/${brand.repo} ${brand.command} check requirements.txt`} />
+    <p>There is also a <a href={link('/tools/')}>GitHub Action, an MCP server for coding agents and a free JSON API</a>.</p>
+  </section>
+</Base>
+<script src="../scripts/check.ts"></script>

@@ -1,0 +1,18 @@
+---
+import Base from '../layouts/Base.astro';
+import { breakages, day, headline, link, pairs, problem } from '../lib/data.ts';
+---
+<Base title="AI library releases that broke something" description="New releases of AI Python packages that broke working sets, with the last good version of each. Found by installing and running them every night."
+  path="/broken/" crumbs={[['Home', '/'], ['What broke', '/broken/']]}>
+  <h1>Releases that broke working code</h1>
+  <p class="lead">When a set stops working, the agent searches for the exact release that did it. These are the ones it has found, newest first. <a href={link('/broken.xml')}>Follow by RSS</a>.</p>
+  {breakages.length ? <table class="table stack">
+    <thead><tr><th scope="col">Release</th><th scope="col">Last good version</th><th scope="col">What fails</th><th scope="col">Released</th></tr></thead>
+    <tbody>{breakages.map((b) => <tr id={`${b.package}-${b.version}`}>
+      <th scope="row">{b.package} {b.version}</th>
+      <td><span class="hush">last good: </span>{b.last_good}</td>
+      <td>{[...b.errors].slice(0, 2).map((slug) => problem(slug) && <><a href={link(`/errors/${slug}/`)}>{headline(problem(slug)!)}</a><br /></>)}<span class="soft">Broke {b.sets} {b.sets === 1 ? 'set' : 'sets'} of {[...b.pairs].slice(0, 3).map((slug) => pairs.find((pair) => pair.slug === slug)).map((pair) => pair && `${pair.a} and ${pair.b}`).join(', ')}</span></td>
+      <td class="soft" style="white-space:nowrap">{b.released && day(b.released)}</td>
+    </tr>)}</tbody>
+  </table> : <p>Nothing has broken yet.</p>}
+</Base>

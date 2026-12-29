@@ -1,0 +1,66 @@
+---
+import archivo from '@fontsource-variable/archivo/files/archivo-latin-wdth-normal.woff2?url';
+import { absolute, brand, latestDay, link, day, source } from '../lib/data.ts';
+import '../styles/global.css';
+
+interface Props { title: string; description: string; path: string; image?: string; schema?: object[]; crumbs?: [string, string][]; hidden?: boolean }
+const { title, description, path, image = '/og/site.png', schema = [], crumbs = [], hidden = false } = Astro.props;
+const trail = crumbs.length && {
+  '@type': 'BreadcrumbList',
+  itemListElement: crumbs.map(([name, to], i) => ({ '@type': 'ListItem', position: i + 1, name, item: absolute(to) })),
+};
+const graph = { '@context': 'https://schema.org', '@graph': [...schema, ...(trail ? [trail] : [])] };
+const menu = [['Check', '/'], ['Library pairs', '/pairs/'], ['Errors', '/errors/'], ['Working sets', '/recipes/'], ['What broke', '/broken/'], ['Tools', '/tools/']];
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title.length > 48 ? title : `${title} | ${brand.name}`}</title>
+    <meta name="description" content={description} />
+    {hidden ? <meta name="robots" content="noindex" /> : <link rel="canonical" href={absolute(path)} />}
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content={brand.name} />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={absolute(path)} />
+    <meta property="og:image" content={absolute(image)} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="theme-color" content="#f1f5fa" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0d1727" media="(prefers-color-scheme: dark)" />
+    <link rel="icon" href={link('/favicon.svg')} type="image/svg+xml" />
+    <link rel="alternate" type="application/rss+xml" title="What broke" href={link('/broken.xml')} />
+    <link rel="sitemap" href={link('/sitemap-index.xml')} />
+    <link rel="preload" href={archivo} as="font" type="font/woff2" crossorigin />
+    <style set:html={`@font-face{font-family:Archivo;src:url(${archivo}) format('woff2');font-weight:100 900;font-stretch:62% 125%;font-display:swap}`}></style>
+    {graph['@graph'].length > 0 && <script type="application/ld+json" is:inline set:html={JSON.stringify(graph).replace(/</g, '\\u003c')} />}
+    {brand.analytics && <script defer is:inline src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon={JSON.stringify({ token: brand.analytics })}></script>}
+  </head>
+  <body data-base={brand.base} data-repo={brand.repo}>
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="top">
+      <a class="logo" href={link('/')}><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M7 2h15v20H7l-5-5V7z" fill="currentColor" /><circle cx="7.5" cy="12" r="2.2" fill="var(--paper)" /></svg>{brand.name}</a>
+      <nav aria-label="Main">{menu.map(([name, to]) => <a href={link(to)} aria-current={path === to || (to !== '/' && path.startsWith(to)) ? 'page' : undefined}>{name}</a>)}</nav>
+    </header>
+    <main id="main">
+      {crumbs.length > 2 && <p class="crumbs">{crumbs.slice(1, -1).map(([name, to]) => <a href={link(to)}>{name}</a>)}</p>}
+      <slot />
+    </main>
+    <footer class="foot">
+      <p>Every answer here comes from a real install and a real run on Linux with Python 3.12 and the CPU build of PyTorch.{latestDay && ` Last run: ${day(latestDay)}.`}</p>
+      <p><a href={link('/how-it-works/')}>How it works</a><a href={link('/tools/')}>API and tools</a><a href={link('/broken.xml')}>RSS</a><a href={source}>Source on GitHub</a><a href={`${source}/issues/new/choose`}>Report a wrong answer</a></p>
+    </footer>
+    <script>
+      document.addEventListener('click', async (event) => {
+        const button = (event.target as Element).closest<HTMLButtonElement>('button[data-copy]');
+        if (!button) return;
+        const text = button.dataset.copy || button.parentElement?.querySelector('code')?.textContent || '';
+        try { await navigator.clipboard.writeText(text); button.textContent = 'Copied'; } catch { button.textContent = 'Select and copy'; }
+        setTimeout(() => (button.textContent = 'Copy'), 1600);
+      });
+    </script>
+  </body>
+</html>

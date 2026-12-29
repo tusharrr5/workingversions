@@ -1,0 +1,57 @@
+---
+import Base from '../layouts/Base.astro';
+import { allCells, breakages, link, number, pairs, seen, source } from '../lib/data.ts';
+import { names, tally } from '../lib/words.ts';
+
+// Where each way of guessing put the package that was really to blame. 1 means it was tried first.
+const ranked = allCells.map((cell) => cell.ranks).filter((ranks) => ranks?.rules?.length && ranks?.model?.length);
+const first = (who: 'rules' | 'model') => ranked.filter((ranks) => Math.min(...ranks![who]!) === 1).length;
+const proven = allCells.filter((cell) => cell.verdict === 'fixable' && cell.fix?.length).length;
+---
+<Base title="How the AI library tests work" description="How an agent installs AI libraries, runs them, finds the release that broke them and proves a fix. With the rules that keep wrong answers out."
+  path="/how-it-works/" crumbs={[['Home', '/'], ['How it works', '/how-it-works/']]}>
+  <h1>How an answer gets here</h1>
+  <p class="lead">Every result on this site comes from installing real packages and running them. So far that is {number(allCells.length)} sets across {pairs.length} pairs: {tally(allCells)}.</p>
+
+  <h2>The test</h2>
+  <p>uv chooses versions the way it would for you today, then installs them into an empty environment on Linux with Python 3.12. A short program puts the libraries to work: it builds a tiny model, trains a step, saves and loads it, stores vectors, or talks to a fake OpenAI server on the same machine. The programs use no network, no GPU and no paid API.</p>
+  <table class="table stack">
+    <thead><tr><th scope="col">Result</th><th scope="col">What it means</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">{names.works}</th><td>They install and the program finishes.</td></tr>
+      <tr><th scope="row">{names.fixable}</th><td>They install and then fail. Holding back another package makes the same program pass.</td></tr>
+      <tr><th scope="row">{names.breaks}</th><td>They install and then fail, and no change around them helps.</td></tr>
+      <tr><th scope="row">{names.conflict}</th><td>The packages ask for versions that cannot exist together, so the installer refuses.</td></tr>
+      <tr><th scope="row">{names.unknown}</th><td>We could not test it fairly, so we make no claim.</td></tr>
+    </tbody>
+  </table>
+
+  <h2>The repair agent</h2>
+  <p>When a set fails, the agent works like a careful developer would:</p>
+  <ol class="steps">
+    <li>It checks whether a fix that worked for the same error before works here too.</li>
+    <li>It goes back in time. It installs the other packages as they were on the day your versions came out. If that passes, something released later is to blame.</li>
+    <li>It compares the two sets. Often 20 or more packages changed, so a small language model reads the error and says which ones to try first.</li>
+    <li>It puts packages back in halves until it has the smallest group that matters, then searches the releases for the exact one that broke it.</li>
+    <li>It proves the fix in a new, empty environment. Only then is the fix published.</li>
+  </ol>
+  <p>The model only decides the order of the tests. A wrong guess costs time and can never put a wrong fix on this site. It has proven {number(proven)} fixes so far and traced {breakages.length} releases that broke something, behind {seen.length} different errors.</p>
+  {ranked.length >= 5 && <>
+    <h3>Is the model worth it?</h3>
+    <p>We measure that. In {ranked.length} searches where both had a guess, the model named the real cause first {first('model')} times. Simple rules, such as looking for package names in the error, did so {first('rules')} times.</p>
+  </>}
+
+  <h2>What keeps wrong answers out</h2>
+  <ul>
+    <li>A failure has to happen twice in new environments before it counts.</li>
+    <li>A pair is only marked as broken when both versions pass the same test with some other version. If one of them fails with everything, the pair is not to blame.</li>
+    <li>Network trouble, full disks and timeouts never count against a version.</li>
+    <li>When a new release changes what gets installed, the set is tested again.</li>
+  </ul>
+
+  <h2>What it cannot tell you</h2>
+  <p>Problems that only appear on a GPU, on Windows, on a Mac or with another Python version are not covered. The programs are short, so a rare feature can still be broken in a set that passes. If your version is not listed, the checker uses the closest one from the same minor release and says so.</p>
+
+  <h2>Run it yourself</h2>
+  <p>The code, the tests and every result are <a href={source}>public on GitHub</a>. The code is under Apache 2.0 and the results are under CC BY 4.0, so you can use both in your own work. <a href={link('/tools/')}>See the API and tools</a>.</p>
+</Base>
