@@ -1,5 +1,6 @@
 /** A map of the site for language models. */
 import { absolute, allCells, brand, headline, latestDay, pairs, recipes, seen } from '../lib/data.ts';
+import { remedy } from '../lib/match.ts';
 
 export function GET() {
   const lines = [
@@ -26,7 +27,7 @@ export function GET() {
     '',
     '## Errors with a tested fix',
     '',
-    ...seen.map((p) => `- [${headline(p)}](${absolute(`/errors/${p.slug}/`)})${p.fixes[0]?.fix.length ? `: ${p.fixes[0].fix.join(' ')}` : ''}`),
+    ...seen.map((p) => `- [${headline(p)}](${absolute(`/errors/${p.slug}/`)}): ${remedy(p.fixes[0]?.fix ?? [])}`),
     '',
   ];
   return new Response(lines.join('\n'));

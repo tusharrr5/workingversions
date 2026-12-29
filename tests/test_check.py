@@ -30,6 +30,11 @@ def test_a_pin_that_is_already_there(fix, pins, verdict):
     assert check.settle({"verdict": "fixable", "fix": fix}, pins)["verdict"] == verdict
 
 
+@pytest.mark.parametrize(("fix", "expected"), CASES["remedy"])
+def test_says_what_to_do(fix, expected):
+    assert check.remedy(fix) == expected
+
+
 @pytest.mark.parametrize(("text", "expected"), CASES["errors"])
 def test_matches_errors(text, expected):
     assert [[e["slug"], e["exact"]] for e in check.find_errors(text, CASES["known"])] == expected

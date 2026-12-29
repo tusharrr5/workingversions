@@ -2,9 +2,9 @@
 
 export type Verdict = 'works' | 'fixable' | 'breaks' | 'conflict' | 'unknown';
 export interface Pin { name: string; version: string }
-export interface Result { verdict: Verdict; fix?: string[]; error?: string; reason?: string; step?: string; tested: string; near?: Record<string, string>; causes?: { package: string; first_bad: string; released: string }[] }
+export interface Result { verdict: Verdict; fix?: string[]; error?: string; reason?: string; step?: string; tested: string; near?: Record<string, string>; causes?: { package: string; first_bad: string; released: string; started?: boolean }[] }
 export interface Index { libraries: Record<string, string[]>; pairs: { a: string; b: string }[] }
-export interface KnownError { slug: string; message: string; final: string; fix: string[] }
+export interface KnownError { slug: string; message: string; fix: string[]; started_with?: string[] }
 
 const NICKNAMES: Record<string, string> = { pytorch: 'torch', sklearn: 'scikit-learn', chroma: 'chromadb', faiss: 'faiss-cpu', 'hugging-face-hub': 'huggingface-hub' };
 
@@ -75,17 +75,29 @@ export function settle(result: Result, pins: Pin[]): Result {
 
 const bare = (text: string) => text.toLowerCase().replace(/(?:\/[^\s'"():,]+)+/g, ' ').replace(/\d+(?:\.\w+)+/g, '#').replace(/[^a-z0-9_#]+/g, ' ').trim();
 
+/** What to do in words: "pin a<2", or "add six" for a package that was missing. */
+export function remedy(fix: string[]) {
+  const pins = fix.filter((line) => /[<=]/.test(line));
+  const added = fix.filter((line) => !pins.includes(line));
+  const parts = [['add', added], ['pin', pins]].filter(([, lines]) => lines.length).map(([verb, lines]) => `${verb} ${(lines as string[]).join(' and ')}`);
+  return parts.join(' and ') || 'change one of the two versions';
+}
+
 /** Known errors that appear in the pasted text, best match first. */
 export function findErrors(text: string, errors: KnownError[]): { error: KnownError; exact: boolean }[] {
   const pasted = ` ${bare(text)} `;
   const words = new Set(pasted.split(' '));
   return errors
     .map((error) => {
-      const lines = [error.message, error.final].map((line) => bare(line.split('\n')[0])).filter((line) => line.length > 8);
-      const exact = lines.some((line) => pasted.includes(` ${line} `));
-      const wanted = [...new Set(lines[0]?.split(' ') ?? [])];
-      const share = wanted.length > 2 ? wanted.filter((word) => words.has(word)).length / wanted.length : 0;
-      return { error, exact, score: exact ? 1 + (lines[0]?.length ?? 0) / 1000 : share };
+      const said = error.message.split(': ').slice(1).join(': '); // what it says, without the type of the error in front
+      const [full, line] = [bare(error.message), bare(said)];
+      const wanted = [...new Set(line.split(' '))];
+      const enough = wanted.length >= 4;
+      const exact = line !== '' && (pasted.includes(` ${full} `) || (enough && pasted.includes(` ${line} `)));
+      // Names in quotes tell similar errors apart, so a close match must have all of them.
+      const named = bare([...said.matchAll(/['"`]([^'"`]+)['"`]/g)].map((found) => found[1]).join(' ')).split(' ').filter(Boolean);
+      const share = enough && named.every((word) => words.has(word)) ? wanted.filter((word) => words.has(word)).length / wanted.length : 0;
+      return { error, exact, score: exact ? 1 + line.length / 1000 : share };
     })
     .filter(({ score }) => score >= 0.8)
     .sort((x, y) => y.score - x.score)

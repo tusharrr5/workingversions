@@ -9,7 +9,7 @@ function read<T>(path: string, fallback: T): T {
   return existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : fallback;
 }
 
-export interface Cause { package: string; last_good: string; first_bad: string; released: string }
+export interface Cause { package: string; last_good: string; first_bad: string; released: string; error: string }
 export interface Step { action: string; result: string; pins?: string[] }
 export interface Cell {
   verdict: Verdict; raw: string; tested: string; lock?: string; fixed_lock?: string; reason?: string;
@@ -106,7 +106,7 @@ export const breakages = (() => {
     const key = `${cause.package} ${cause.first_bad}`;
     const entry = found.get(key) ?? { package: cause.package, version: cause.first_bad, released: cause.released, last_good: cause.last_good, sets: 0, errors: new Set(), pairs: new Set() };
     entry.sets += 1;
-    if (cell.error) entry.errors.add(cell.error);
+    entry.errors.add(cause.error); // what this release does itself, which can differ from the error of the whole set
     entry.pairs.add(pair.slug);
     found.set(key, entry);
   }
@@ -120,4 +120,14 @@ export function sightings(slug: string) {
 }
 export const seen = problems.map((p) => ({ ...p, sets: sightings(p.slug) })).filter((p) => p.sets.length || recipes.some((r) => r.history.some((h) => h.error === p.slug)))
   .sort((x, y) => y.sets.length - x.sets.length);
-export const headline = (p: Problem) => `${p.type}: ${p.message.split('\n')[0]}`.replace(/\s*\([^()\s]*\.(?:py|so)\)/g, '').replace(/:\s*$/, '');
+/** Some messages start with an empty line. */
+export const firstLine = (p: Problem) => p.message.split('\n').find((line) => line.trim())?.trim() ?? '';
+export const headline = (p: Problem) => `${p.type}: ${firstLine(p)}`.replace(/\s*\([^()\s]*\.(?:py|so)\)/g, '').replace(/:\s*$/, '');
+
+/** The releases that gave exactly this error when we ran them. */
+export const started = (p: Problem) => [...new Set(p.fixes.flatMap((f) => f.causes).filter((c) => c.error === p.signature).map((c) => `${c.package} ${c.first_bad}`))];
+/** An error as a release gave it, with its own page if there is one. */
+export function said(signature: string) {
+  const known = seen.find((p) => p.signature === signature);
+  return { text: known ? headline(known) : signature.replace(/<version>/g, 'x'), page: known && link(`/errors/${known.slug}/`) };
+}

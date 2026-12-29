@@ -101,12 +101,14 @@ def find_errors(text: str, errors: list[dict]) -> list[dict]:
     pasted = f" {_bare(text)} "
     words, found = set(pasted.split()), []
     for error in errors:
-        first = _bare(error["message"].split("\n")[0])
-        lines = [line for line in (first, _bare(error["final"].split("\n")[0])) if len(line) > 8]
-        exact = any(f" {line} " in pasted for line in lines)
-        wanted = set(lines[0].split()) if lines else set()
-        share = len(wanted & words) / len(wanted) if len(wanted) > 2 else 0
-        score = 1 + len(lines[0]) / 1000 if exact else share
+        said = error["message"].partition(": ")[2]  # what it says, without the type of the error in front
+        full, line = _bare(error["message"]), _bare(said)
+        wanted, enough = set(line.split()), len(set(line.split())) >= 4
+        exact = bool(line) and (f" {full} " in pasted or (enough and f" {line} " in pasted))
+        # Names in quotes tell similar errors apart, so a close match must have all of them.
+        names = set(_bare(" ".join(re.findall(r"['\"`]([^'\"`]+)['\"`]", said))).split())
+        share = len(wanted & words) / len(wanted) if enough and names <= words else 0
+        score = 1 + len(line) / 1000 if exact else share
         if score >= 0.8:
             found.append((score, {**error, "exact": exact, "url": f"{SITE}/errors/{error['slug']}/"}))
     return [error for _, error in sorted(found, key=lambda item: -item[0])[:3]]
@@ -138,6 +140,14 @@ def check(text: str, get: Fetch = fetch) -> dict:
     return {"versions": pins, "results": results, "not_tested": missing, "updated": index.get("updated", "")}
 
 
+def remedy(fix: list[str]) -> str:
+    """What to do in words: "pin a<2", or "add six" for a package that was missing."""
+    pins = [line for line in fix if "<" in line or "=" in line]
+    added = [line for line in fix if line not in pins]
+    parts = [f"{verb} {' and '.join(lines)}" for verb, lines in (("add", added), ("pin", pins)) if lines]
+    return " and ".join(parts) or "change one of the two versions"
+
+
 def explain(text: str, get: Fetch = fetch) -> dict:
     """Known causes and fixes for the error in this text, plus a check of any versions in it."""
     return {"errors": find_errors(text, get("errors.json")["errors"]), **check(text, get)}
@@ -148,9 +158,9 @@ def write_out(report: dict) -> str:
     lines = []
     for error in report.get("errors", []):
         lines.append(f"{'Known error' if error['exact'] else 'Looks like'}: {error['message']}")
-        lines.append(
-            f"    Fix: pin {' and '.join(error['fix'])}" if error["fix"] else "    Fix: change one of the versions"
-        )
+        if error.get("started_with"):
+            lines.append(f"    In our tests it started with {' or '.join(error['started_with'])}")
+        lines.append(f"    Fix: {remedy(error['fix'])}")
         lines.append(f"    {error['url']}")
     fine = [r for r in report["results"] if r["verdict"] == "works"]
     for result in report["results"]:
@@ -170,6 +180,9 @@ def write_out(report: dict) -> str:
         tested = result.get("tested_versions", asked)
         if tested != asked:
             lines.append(f"        based on our test of {' with '.join(f'{n} {v}' for n, v in tested.items())}")
+        for cause in result.get("causes") or []:
+            if result["verdict"] == "breaks" and cause.get("started"):
+                lines.append(f"        started with {cause['package']} {cause['first_bad']}")
         if result["verdict"] == "unknown" and result.get("reason"):
             lines.append(f"        {result['reason']}")
         for name, version in near.items():

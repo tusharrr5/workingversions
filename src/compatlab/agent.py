@@ -173,11 +173,27 @@ class Investigation:
     # ------------------------------------------------------------ the steps
 
     def _remember(self) -> Finding | None:
-        for known in self.memory.get(self.signature, [])[:3]:
+        for known in self.memory.get(self.signature, [])[:5]:
             lock = self._attempt("Try the fix that worked for this error before", known["fix"])
-            if lock:
-                return Finding("fixable", known["fix"], known["causes"], lock)
+            if lock and all(lock.versions().get(c["package"]) == c["last_good"] for c in known["causes"]):
+                causes = self._still_first(known["causes"])
+                if causes is not None:
+                    return Finding("fixable", known["fix"], causes, lock)
         return None
+
+    def _still_first(self, causes: list[dict]) -> list[dict] | None:
+        """A release that broke another set is only blamed for this one if it fails here as well."""
+        checked = []
+        for cause in causes:
+            others = [f"{c['package']}=={c['last_good']}" for c in causes if c is not cause]
+            said = self.error
+            if others or self.lock.versions().get(cause["package"]) != cause["first_bad"]:
+                pin = f"{cause['package']}=={cause['first_bad']}"
+                if self._attempt(f"Try {pin}", [*others, pin]) or not self.last:
+                    return None
+                said = self.last
+            checked.append({**cause, "error": signature(said)})
+        return checked
 
     def _add_what_is_missing(self) -> Finding | None:
         """Some libraries use a package without asking for it. Then adding that package is the whole fix."""
@@ -202,14 +218,26 @@ class Investigation:
         order, ranks = self._rank(suspects)
         blamed = canonicalize_name(self.newer.split("==")[0])
         culprits = self._smallest(sorted(order, key=lambda s: s.name != blamed))
+        for place, culprit in enumerate(culprits):
+            culprits[place] = self._closer(culprit, self._others(culprit, culprits))
+        culprits = list({culprit.name: culprit for culprit in culprits}.values())
         causes, bounds = [], []
-        for culprit in culprits:
-            others = [f"{c.name}=={c.old}" for c in culprits if c is not culprit]
-            good, bad, ran = self._edge(culprit, others)
+        for culprit in list(culprits):
+            others = self._others(culprit, culprits)
+            said = self.error
+            if len(culprits) > 1:
+                # Hold the other ones back, to see what this one does on its own.
+                pin = f"{culprit.name}=={culprit.new}"
+                if self._attempt(f"Try {pin}", [*others, pin]):
+                    culprits.remove(culprit)
+                    continue
+                said = self.last
+            good, bad, said = self._edge(culprit, others, said)
             bounds.append(f"{culprit.name}<{bad}")
-            if ran:  # a release that only refuses to be installed did not break anything
-                released = self.releases.uploaded(culprit.name, bad)[:10]
-                causes.append({"package": culprit.name, "last_good": good, "first_bad": bad, "released": released})
+            if said:
+                cause = {"package": culprit.name, "last_good": good, "first_bad": bad}
+                cause["released"] = self.releases.uploaded(culprit.name, bad)[:10]
+                causes.append({**cause, "error": signature(said)})
         swapped = blamed in {c.name for c in culprits}
         for fix in (bounds, [f"{c.name}=={c.old}" for c in culprits]):
             fix, lock = self._prove(fix if swapped or not blamed else [self.newer, *fix])
@@ -218,7 +246,10 @@ class Investigation:
                 if swapped:
                     return Finding("breaks", causes=causes)
                 if ranks:
-                    ranks = {who: [names.index(c.name) + 1 for c in culprits] for who, names in ranks.items()}
+                    ranks = {
+                        who: [names.index(c.name) + 1 for c in culprits if c.name in names]
+                        for who, names in ranks.items()
+                    }
                 return Finding("fixable", [line for line in fix if line != self.newer], causes, lock, ranks=ranks)
         return None
 
@@ -241,26 +272,18 @@ class Investigation:
         name, version = self.newer.split("==")
         self.requirements = [older, *self.extras]
         for known in self.memory.get(self.signature, []):
-            if self._same_again(known["causes"], name, version):
-                return Finding("breaks", causes=known["causes"])
+            mine = [c for c in known["causes"] if c["package"] == canonicalize_name(name)]
+            if not mine or Version(mine[0]["last_good"]) >= Version(version):
+                continue
+            before = [f"{c['package']}=={c['last_good']}" for c in known["causes"]]
+            if self._attempt("Try the last good releases from before", before):
+                causes = self._still_first(known["causes"])
+                if causes:
+                    return Finding("breaks", causes=causes)
         base = self._that_day([older, name], uploaded, f"Go back to {uploaded[:10]}, when {older} came out")
         if not base or Version(base.versions()[canonicalize_name(name)]) >= Version(version):
             return None
         return self._narrow_down(base)
-
-    def _same_again(self, causes: list[dict], name: str, version: str) -> bool:
-        """Are the releases that were at fault last time at fault here as well? Check both sides of the edge."""
-        mine = [c for c in causes if c["package"] == canonicalize_name(name)]
-        if not mine or Version(mine[0]["last_good"]) >= Version(version):
-            return False
-        good = {c["package"]: c["last_good"] for c in causes}
-        before = [f"{package}=={release}" for package, release in good.items()]
-        good[mine[0]["package"]] = mine[0]["first_bad"]
-        after = [f"{package}=={release}" for package, release in good.items()]
-        return bool(self._attempt("Try the last good releases from before", before)) and (
-            (mine[0]["first_bad"] == version and len(causes) == 1)
-            or not self._attempt(f"Try {name}=={mine[0]['first_bad']}", after)
-        )
 
     def _that_day(self, requirements: list[str], uploaded: str, what: str) -> Lock | None:
         """Everything as it was the day after, plus what old releases forgot to ask for."""
@@ -353,18 +376,47 @@ class Investigation:
                 break
         return found
 
-    def _edge(self, culprit: Suspect, others: list[str]) -> tuple[str, str, bool]:
-        """The last release that works, the first one that does not, and whether that one was really run."""
+    def _others(self, culprit: Suspect, culprits: list[Suspect]) -> list[str]:
+        """The pins that hold everything else that is at fault back."""
+        pins = [f"{c.name}=={c.old}" for c in culprits if c is not culprit]
+        swapped = canonicalize_name(self.newer.split("==")[0]) in {c.name for c in culprits}
+        return [*pins, self.newer] if self.newer and not swapped else pins
+
+    def _closer(self, culprit: Suspect, others: list[str]) -> Suspect:
+        """Putting one package back can move another one along. If that one is enough, it is the real cause."""
+        wanted = [*self.requirements, *self.helpers, *others]
+        try:
+            now = self.lab.resolve(wanted, prefer=self.lock).versions()
+            back = self.lab.resolve([*wanted, f"{culprit.name}=={culprit.old}"], prefer=self.lock).versions()
+        except (Conflict, Untestable):
+            return culprit
+        held = {canonicalize_name(line.split("==")[0]) for line in others} | {culprit.name}
+        moved = [Suspect(n, back[n], now[n]) for n in back if n in now and n not in held and back[n] != now[n]]
+        moved = [s for s in moved if Version(s.old) < Version(s.new)]
+        by_name = {s.name: s for s in moved}
+        for name in rank_by_rules(self.error, moved)[:4]:
+            pin = f"{name}=={by_name[name].old}"
+            lock = self._attempt(f"Put back only {name}, which moves along with {culprit.name}", [*others, pin])
+            if lock and lock.versions().get(culprit.name) == now.get(culprit.name):
+                return by_name[name]
+        return culprit
+
+    def _edge(self, culprit: Suspect, others: list[str], said: dict | None) -> tuple[str, str, dict | None]:
+        """The last release that works, the first one that fails when it is run, and the error that one gives."""
         versions = self.releases.between(culprit.name, culprit.old, culprit.new)
-        good, bad, ran = 0, len(versions) - 1, True
-        while bad - good > 1:
-            middle = (good + bad) // 2
+        good, bad, refused = 0, len(versions) - 1, set()
+        while between := [i for i in range(good + 1, bad) if i not in refused]:
+            middle = between[len(between) // 2]
             pin = f"{culprit.name}=={versions[middle]}"
             if self._attempt(f"Try {pin}", [*others, pin]):
                 good = middle
+            elif self.last:
+                bad, said = middle, self.last
             else:
-                bad, ran = middle, self.last is not None
-        return versions[good], versions[bad], ran
+                refused.add(middle)  # it cannot be installed with the others, so it did not break anything
+                if len(refused) > 15:
+                    return versions[good], versions[bad], None
+        return versions[good], versions[bad], said
 
     # ------------------------------------------------------------ running things
 

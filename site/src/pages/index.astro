@@ -3,6 +3,7 @@ import Base from '../layouts/Base.astro';
 import Command from '../components/Command.astro';
 import Grid from '../components/Grid.astro';
 import { absolute, allCells, brand, breakages, count, day, headline, link, number, pairs, recipes, seen, title, type Pair } from '../lib/data.ts';
+import { remedy } from '../lib/match.ts';
 import { install, tally } from '../lib/words.ts';
 
 // Show the grid with the most to learn from: plenty that works next to plenty that does not.
@@ -39,7 +40,7 @@ const schema = [
 
   {seen.length > 0 && <section>
     <h2>Errors we can explain</h2>
-    <ul class="rows">{seen.slice(0, 6).map((p) => <li><a href={link(`/errors/${p.slug}/`)}>{headline(p)}</a><p class="soft">{p.fixes[0]?.fix.length ? `Fixed by ${p.fixes[0].fix.join(' and ')}` : 'Fixed by changing one of the two versions'}</p><span class="side">{p.sets.length} {p.sets.length === 1 ? 'set' : 'sets'}</span></li>)}</ul>
+    <ul class="rows">{seen.slice(0, 6).map((p) => <li><a href={link(`/errors/${p.slug}/`)}>{headline(p)}</a><p class="soft">Fix: {remedy(p.fixes[0]?.fix ?? [])}</p><span class="side">{p.sets.length} {p.sets.length === 1 ? 'set' : 'sets'}</span></li>)}</ul>
     <p style="margin-top:1rem"><a href={link('/errors/')}>All {seen.length} errors</a></p>
   </section>}
 

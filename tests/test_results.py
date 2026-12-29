@@ -99,6 +99,18 @@ def test_a_release_to_blame_becomes_the_fix_for_its_error(tmp_path):
     assert lessons(tmp_path) == {"ImportError: no x": [{"fix": ["tool<1.0"], "causes": causes}]}
 
 
+def test_a_fix_that_turned_out_wrong_is_forgotten(tmp_path):
+    wrong = [{"package": "x", "last_good": "0.5", "first_bad": "0.6", "released": "2024-02-02", "error": "E: a"}]
+    right = [{"package": "x", "last_good": "0.9", "first_bad": "1", "released": "2024-05-02", "error": "E: a"}]
+    first = result("1.0", "1.0", "fixable", error=FAILED, fix=["x<0.6"], causes=wrong)
+    merge(CATALOG, tmp_path, [first, *(result(a, "2.0", "fixable", error=FAILED, fix=["x<1"], causes=right)
+                                       for a in ("1.0", "2.0"))])  # fmt: skip
+    [known] = lessons(tmp_path).values()
+    assert [entry["fix"] for entry in known] == [["x<1"], ["x<0.6"]]  # what helped most comes first
+    merge(CATALOG, tmp_path, [result("1.0", "1.0", "fixable", error=FAILED, fix=["x<1"], causes=right)])
+    assert lessons(tmp_path) == {"ImportError: no x": [{"fix": ["x<1"], "causes": right}]}
+
+
 def test_new_sets_come_first_and_known_ones_carry_their_lock(tmp_path):
     merge(CATALOG, tmp_path, [result("1.0", "1.0", "works"), result("1.0", "2.0", "unknown")])
     [jobs] = plan(CATALOG, VERSIONS, tmp_path, budget=2, shards=1)
@@ -115,7 +127,8 @@ def test_failing_sets_can_be_tried_again_from_scratch(tmp_path):
     found = [
         result("1.0", "1.0", "works"),
         result("1.0", "2.0", "breaks", error=FAILED),
-        result("2.0", "1.0", "fixable", fix=[]),
+        result("2.0", "1.0", "fixable", fix=["x<1"]),  # a fix, but we do not know which release needs it
+        result("2.0", "2.0", "fixable", fix=["six"]),
     ]
     merge(CATALOG, tmp_path, found)
     [jobs] = plan(CATALOG, VERSIONS, tmp_path, budget=9, shards=1, only="failing")

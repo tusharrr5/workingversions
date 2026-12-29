@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { closest, findErrors, plan, readVersions, settle } from '../src/lib/match.ts';
+import { closest, findErrors, plan, readVersions, remedy, settle } from '../src/lib/match.ts';
 
 const cases = JSON.parse(readFileSync(new URL('../../tests/cases.json', import.meta.url), 'utf8'));
 const pins = (map: Record<string, string>) => Object.entries(map).map(([name, version]) => ({ name, version }));
@@ -15,6 +15,9 @@ test('finds the closest tested version', () => {
 });
 test('sees a pin that is already there', () => {
   for (const [fix, has, verdict] of cases.settle) assert.equal(settle({ verdict: 'fixable', fix, tested: '' }, pins(has)).verdict, verdict, JSON.stringify([fix, has]));
+});
+test('says what to do', () => {
+  for (const [fix, expected] of cases.remedy) assert.equal(remedy(fix as string[]), expected);
 });
 test('matches errors', () => {
   for (const [text, expected] of cases.errors) assert.deepEqual(findErrors(text, cases.known).map((m) => [m.error.slug, m.exact]), expected, text);

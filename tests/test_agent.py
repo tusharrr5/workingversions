@@ -40,7 +40,7 @@ class FakeLab:
 
     def resolve(self, requirements, *, before=None, prefer=None):
         wanted = [Requirement(line) for line in requirements]
-        chosen = {}
+        chosen, options = {}, {}
         for name in HISTORY:
             if self.needed_by.get(name, wanted[0].name) not in {w.name for w in wanted}:
                 continue
@@ -54,9 +54,13 @@ class FakeLab:
                 raise Conflict(f"no {name}")
             kept = prefer.versions().get(name) if prefer else None
             chosen[name] = kept if kept in fits else fits[-1]
-        if self.conflicts(chosen):
+            options[name] = fits[::-1]
+        # Like a real installer: if two packages refuse each other, try another version of one of them.
+        others = ({**chosen, name: version} for name, fits in options.items() for version in fits)
+        fitting = next((lock for lock in (chosen, *others) if not self.conflicts(lock)), None)
+        if fitting is None:
             raise Conflict("Because app needs another tool")
-        return Lock(tuple(sorted(chosen.items())))
+        return Lock(tuple(sorted(fitting.items())))
 
     def run(self, lock, probe, *, fresh=False):
         self.runs += 1
@@ -72,8 +76,14 @@ def error(message, packages=("app",)):
             "packages": list(packages), "traceback": message}  # fmt: skip
 
 
+HUB = "cannot import name 'x' from 'hub'"
+HUB_CAUSE = {
+    "package": "hub", "last_good": "0.25", "first_bad": "0.26", "released": "2024-07-01", "error": f"ImportError: {HUB}"
+}  # fmt: skip
+
+
 def hub_break(lock):
-    return "cannot import name 'x' from 'hub'" if lock["hub"] >= Version("0.26") else None
+    return HUB if lock["hub"] >= Version("0.26") else None
 
 
 def job(**changes):
@@ -85,7 +95,7 @@ def test_finds_the_exact_release_that_broke_it():
     result = judge(FakeLab(hub_break), FakeReleases(), job(), memory={})
     assert result["raw"] == "fixable"
     assert result["fix"] == ["hub<0.26"]
-    assert result["causes"] == [{"package": "hub", "last_good": "0.25", "first_bad": "0.26", "released": "2024-07-01"}]
+    assert result["causes"] == [HUB_CAUSE]
     assert "hub==0.25" in result["fixed_lock"]
     assert result["step"] == "import"
 
@@ -122,11 +132,10 @@ def test_names_the_release_when_one_of_the_two_versions_is_to_blame():
     lab = FakeLab(hub_break)
     result = judge(lab, FakeReleases(), job(b="0.30", pins=["app==1.0", "hub==0.30"]), memory=memory)
     assert (result["raw"], result["fix"]) == ("breaks", [])
-    cause = {"package": "hub", "last_good": "0.25", "first_bad": "0.26", "released": "2024-07-01"}
-    assert result["causes"] == [cause]
+    assert result["causes"] == [HUB_CAUSE]
     first, lab.runs = lab.runs, 0
     again = judge(lab, FakeReleases(), job(b="0.28", pins=["app==1.0", "hub==0.28"]), memory=memory)
-    assert again["causes"] == [cause] and lab.runs < first  # it learns, and still checks both sides of the edge
+    assert again["causes"] == [HUB_CAUSE] and lab.runs < first  # it learns, and still checks both sides of the edge
 
 
 def test_names_every_release_when_the_newer_version_is_not_the_only_problem():
@@ -138,7 +147,10 @@ def test_names_every_release_when_the_newer_version_is_not_the_only_problem():
     lab = FakeLab(breaks)
     result = judge(lab, FakeReleases(), job(b="0.30", pins=["app==1.0", "hub==0.30"]), memory=memory)
     assert (result["raw"], result["fix"]) == ("breaks", [])
-    assert {c["package"]: c["first_bad"] for c in result["causes"]} == {"hub": "0.26", "net": "0.28"}
+    assert {c["package"]: (c["first_bad"], c["error"]) for c in result["causes"]} == {
+        "hub": ("0.26", f"ImportError: {HUB}"),
+        "net": ("0.28", "ImportError: localhost is not accessible"),
+    }
     first, lab.runs = lab.runs, 0
     again = judge(lab, FakeReleases(), job(b="0.28", pins=["app==1.0", "hub==0.28"]), memory=memory)
     assert again["causes"] == result["causes"] and lab.runs < first
@@ -190,6 +202,49 @@ def test_finds_two_causes_that_only_work_together():
 
     result = judge(FakeLab(breaks), FakeReleases(), job(), memory={})
     assert sorted(result["fix"]) == ["hub<0.26", "net<0.28"]
+    # Both have to go back, but each one is only blamed for what it does itself.
+    errors = {c["package"]: c["error"] for c in result["causes"]}
+    assert errors == {"hub": f"ImportError: {HUB}", "net": "ImportError: unexpected keyword argument 'proxies'"}
+
+
+def test_a_release_that_could_not_be_installed_did_not_break_anything():
+    # Like accelerate 0.32 with NumPy 2: the installer refuses it, and only 1.0 fails when it is run.
+    lab = FakeLab(hub_break, lambda chosen: chosen["hub"] in ("0.23", "0.24", "0.25"))
+    result = judge(lab, FakeReleases(), job(), memory={})
+    assert result["causes"] == [{**HUB_CAUSE, "last_good": "0.22"}]
+    assert result["fix"] == ["hub<0.26"] and "hub==0.22" in result["fixed_lock"]
+
+
+def test_the_first_release_that_fails_is_named_with_the_error_it_gives_itself():
+    # Like huggingface-hub 1.0 with diffusers: it fails for want of six, and only later releases fail differently.
+    def breaks(lock):
+        return "something else" if Version("0.26") <= lock["hub"] < Version("0.28") else hub_break(lock)
+
+    result = judge(FakeLab(breaks), FakeReleases(), job(), memory={})
+    assert (result["error"]["message"], result["fix"]) == (HUB, ["hub<0.26"])
+    assert result["causes"] == [{**HUB_CAUSE, "error": "ImportError: something else"}]
+
+
+def test_blames_the_package_that_moved_along_and_not_the_one_that_was_put_back():
+    # Like gradio with starlette 1.0: an older fastapi helps too, but only because it brings an older starlette.
+    lab = FakeLab(
+        lambda lock: "localhost is not accessible" if lock["other"] >= Version("6.0") else None,
+        lambda chosen: chosen["misc"] == "1.0" and chosen["other"] == "6.0",
+    )
+    result = judge(lab, FakeReleases(), job(), memory={}, model=lambda error, suspects: ["misc"])
+    assert (result["fix"], [c["package"] for c in result["causes"]]) == (["other<6.0"], ["other"])
+
+
+def test_a_remembered_release_is_checked_again_before_it_is_blamed():
+    # Newer versions of a library often cope with a release that broke the older ones.
+    def breaks(lock):
+        limit = "0.26" if lock["app"] < Version("2.0") else "0.28"
+        return HUB if lock["hub"] >= Version(limit) else None
+
+    memory = {}
+    assert judge(FakeLab(breaks), FakeReleases(), job(), memory=memory)["causes"][0]["first_bad"] == "0.26"
+    result = judge(FakeLab(breaks), FakeReleases(), job(a="2.0", pins=["app==2.0", "tool==1.0"]), memory=memory)
+    assert (result["fix"], result["causes"][0]["first_bad"]) == (["hub<0.28"], "0.28")
 
 
 @pytest.mark.parametrize("wrong_first", [["misc", "other", "net"], ["other"], ["net", "misc", "other", "hub"]])
@@ -212,7 +267,8 @@ def test_remembers_a_fix_and_uses_it_next_time():
     judge(first, FakeReleases(), job(), memory=memory)
     result = judge(second, FakeReleases(), job(a="2.0", pins=["app==2.0", "tool==1.0"]), memory=memory)
     assert result["fix"] == ["hub<0.26"]
-    assert second.runs == 3 < first.runs  # fail, fail again, remembered fix passes
+    assert result["causes"] == [HUB_CAUSE]
+    assert second.runs == 4 < first.runs  # fail, fail again, remembered fix passes, the release still fails
 
 
 def test_says_breaks_when_no_pin_can_help():

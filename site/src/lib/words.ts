@@ -11,7 +11,8 @@ export const names: Record<Verdict, string> = {
 export const marks: Record<Verdict, string> = { works: '', fixable: '+', breaks: '×', conflict: '–', unknown: '?' };
 export const order: Verdict[] = ['breaks', 'conflict', 'fixable', 'unknown', 'works'];
 
-export const list = (items: string[]) => (items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`);
+export const list = (items: string[], word = 'and') => (items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} ${word} ${items[items.length - 1]}`);
+export const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 /** "101 work as they are, 12 work with an extra pin and 20 break" */
 export function tally(cells: { verdict: Verdict }[]) {

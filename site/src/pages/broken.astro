@@ -1,6 +1,6 @@
 ---
 import Base from '../layouts/Base.astro';
-import { breakages, day, headline, link, pairs, problem } from '../lib/data.ts';
+import { breakages, day, link, pairs, said } from '../lib/data.ts';
 ---
 <Base title="AI library releases that broke something" description="New releases of AI Python packages that broke working sets, with the last good version of each. Found by installing and running them every night."
   path="/broken/" crumbs={[['Home', '/'], ['What broke', '/broken/']]}>
@@ -11,7 +11,7 @@ import { breakages, day, headline, link, pairs, problem } from '../lib/data.ts';
     <tbody>{breakages.map((b) => <tr id={`${b.package}-${b.version}`}>
       <th scope="row">{b.package} {b.version}</th>
       <td><span class="hush">last good: </span>{b.last_good}</td>
-      <td>{[...b.errors].slice(0, 2).map((slug) => problem(slug) && <><a href={link(`/errors/${slug}/`)}>{headline(problem(slug)!)}</a><br /></>)}<span class="soft">Broke {b.sets} {b.sets === 1 ? 'set' : 'sets'} of {[...b.pairs].slice(0, 3).map((slug) => pairs.find((pair) => pair.slug === slug)).map((pair) => pair && `${pair.a} and ${pair.b}`).join(', ')}</span></td>
+      <td>{[...b.errors].slice(0, 2).map(said).map(({ text, page }) => <>{page ? <a href={page}>{text}</a> : text}<br /></>)}<span class="soft">Broke {b.sets} {b.sets === 1 ? 'set' : 'sets'} of {[...b.pairs].slice(0, 3).map((slug) => pairs.find((pair) => pair.slug === slug)).map((pair) => pair && `${pair.a} and ${pair.b}`).join(', ')}</span></td>
       <td class="soft" style="white-space:nowrap">{b.released && day(b.released)}</td>
     </tr>)}</tbody>
   </table> : <p>Nothing has broken yet.</p>}

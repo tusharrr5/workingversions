@@ -1,5 +1,5 @@
 /** The checker on the home page and the clickable grids. */
-import { findErrors, plan, readVersions, settle, type Index, type KnownError, type Pin, type Result } from '../lib/match.ts';
+import { findErrors, plan, readVersions, remedy, settle, type Index, type KnownError, type Pin, type Result } from '../lib/match.ts';
 import { names, order } from '../lib/words.ts';
 
 const { base = '', repo = '' } = document.body.dataset;
@@ -35,13 +35,17 @@ function answer({ a, b, va, vb, result, asked, onGrid }: Shown) {
     card.append(el('p', {}, fix.length ? `They install, then fail when you ${step}. Add ${fix.join(' and ')} and they pass.` : `They install, then fail when you ${step}. An older set of packages around them passes. Download it below.`));
     if (fix.length) card.append(command(`uv pip install ${[...pins, ...fix].map((p) => `"${p}"`).join(' ')}`));
   }
-  if (verdict === 'breaks') card.append(el('p', {}, `They install, then fail when you ${step}. ${causes[0] ? `${causes[0].package} ${causes[0].first_bad} started this. ` : ''}No extra pin fixes it.`));
+  const culprit = causes.find((cause) => cause.started);
+  if (verdict === 'breaks') card.append(el('p', {}, `They install, then fail when you ${step}. ${culprit ? `This started with ${culprit.package} ${culprit.first_bad}. ` : ''}No extra pin fixes it.`));
   if (verdict === 'conflict') card.append(el('p', {}, 'The installer refuses this set, because the two packages ask for different versions of something.'), el('p', { class: 'soft' }, reason ?? ''));
   if (verdict === 'unknown') card.append(el('p', {}, error ? 'This set failed our test, but we cannot blame the pair.' : 'We could not test this set fairly, so we make no claim.'), el('p', { class: 'soft' }, reason ?? ''));
   if (verdict === 'breaks' || verdict === 'conflict' || verdict === 'unknown') {
-    const swaps = [[a, va, b, near[b]], [b, vb, a, near[a]]].filter(([, , , version]) => version);
+    const blamed = causes.map((cause) => cause.package);
+    const swaps = [[a, va, b, near[b]], [b, vb, a, near[a]]].filter(([, , change, version]) => version && !blamed.includes(change)).map(([keep, version, change, to]) => [`${keep}==${version}`, `${change}==${to}`]);
+    // The agent proved this one in a clean install: the older library as it is, with the releases that broke it held back.
+    if (blamed.length) swaps.unshift([...pins.filter((_, i) => !blamed.includes([a, b][i])), ...causes.map((cause) => `${cause.package}<${cause.first_bad}`)]);
     if (swaps.length) card.append(el('p', {}, swaps.length > 1 ? 'Either of these works:' : 'This works:'));
-    for (const [keep, version, change, to] of swaps) card.append(command(`uv pip install "${keep}==${version}" "${change}==${to}"`));
+    for (const swap of swaps) card.append(command(`uv pip install ${swap.map((p) => `"${p}"`).join(' ')}`));
   }
   const links = el('p', { class: 'links' });
   if (error && verdict !== 'unknown') links.append(el('a', { href: `${base}/errors/${error}/` }, 'See the error and the proof'));
@@ -75,7 +79,8 @@ async function check(text: string): Promise<HTMLElement[]> {
     cards.push(el('section', { class: 'answer', 'data-v': error.fix.length ? 'fixable' : 'breaks' },
       el('span', { class: 'tag', 'data-v': error.fix.length ? 'fixable' : 'breaks' }, exact ? 'We know this error' : 'This looks close'),
       el('h3', {}, error.message.split('\n')[0]),
-      error.fix.length > 0 && el('p', {}, `The fix that passed our tests: pin ${error.fix.join(' and ')}.`),
+      Boolean(error.started_with?.length) && el('p', {}, `In our tests it started with ${error.started_with!.join(' or ')}.`),
+      error.fix.length > 0 && el('p', {}, `What fixed it: ${remedy(error.fix)}.`),
       error.fix.length > 0 && command(`uv pip install ${error.fix.map((p) => `"${p}"`).join(' ')}`),
       el('p', {}, el('a', { href: `${base}/errors/${error.slug}/` }, 'See which versions cause it'))));
   }

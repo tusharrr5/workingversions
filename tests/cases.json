@@ -1,40 +1,365 @@
 {
   "index": {
     "libraries": {
-      "transformers": ["5.27.1", "4.44.2"], "huggingface-hub": ["2.8.0", "0.25.2"], "torch": ["2.16.0", "2.4.1"],
-      "scikit-learn": ["1.9.1"], "openai": ["3.76.1", "1.40.1"], "httpx": ["0.29.0", "0.27.2"], "langchain-openai": ["1.4.0"]
+      "transformers": [
+        "5.27.1",
+        "4.44.2"
+      ],
+      "huggingface-hub": [
+        "2.8.0",
+        "0.25.2"
+      ],
+      "torch": [
+        "2.16.0",
+        "2.4.1"
+      ],
+      "scikit-learn": [
+        "1.9.1"
+      ],
+      "openai": [
+        "3.76.1",
+        "1.40.1"
+      ],
+      "httpx": [
+        "0.29.0",
+        "0.27.2"
+      ],
+      "langchain-openai": [
+        "1.4.0"
+      ]
     },
-    "pairs": [{"a": "transformers", "b": "huggingface-hub"}, {"a": "transformers", "b": "torch"}, {"a": "openai", "b": "httpx"}]
+    "pairs": [
+      {
+        "a": "transformers",
+        "b": "huggingface-hub"
+      },
+      {
+        "a": "transformers",
+        "b": "torch"
+      },
+      {
+        "a": "openai",
+        "b": "httpx"
+      }
+    ]
   },
   "versions": [
-    ["transformers==4.44.2\nhuggingface_hub==2.8.0  # hub\nnumpy>=1.26\n", {"transformers": "4.44.2", "huggingface-hub": "2.8.0"}],
-    ["Package         Version\n--------------- -------\ntorch           2.4.1+cpu\nscikit-learn    1.9.1\n", {"torch": "2.4.1", "scikit-learn": "1.9.1"}],
-    ["does pytorch 2.4 work with Transformers v4.44.2?", {"torch": "2.4", "transformers": "4.44.2"}],
-    ["openai[realtime]==1.40.0; python_version >= '3.9'\n\"httpx==0.27.2\",", {"openai": "1.40.0", "httpx": "0.27.2"}],
-    ["  - pytorch=2.4.1=py3.12_cpu_0\n  - transformers=4.44.2", {"torch": "2.4.1", "transformers": "4.44.2"}],
-    ["[[package]]\nname = \"openai\"\nversion = \"1.40.0\"\nsource = { registry = \"x\" }\n", {"openai": "1.40.0"}],
-    ["langchain-openai 1.4.0", {"langchain-openai": "1.4.0"}],
-    ["torchvision==0.19.1", {"torchvision": "0.19.1"}],
-    ["hello", {}]
+    [
+      "transformers==4.44.2\nhuggingface_hub==2.8.0  # hub\nnumpy>=1.26\n",
+      {
+        "transformers": "4.44.2",
+        "huggingface-hub": "2.8.0"
+      }
+    ],
+    [
+      "Package         Version\n--------------- -------\ntorch           2.4.1+cpu\nscikit-learn    1.9.1\n",
+      {
+        "torch": "2.4.1",
+        "scikit-learn": "1.9.1"
+      }
+    ],
+    [
+      "does pytorch 2.4 work with Transformers v4.44.2?",
+      {
+        "torch": "2.4",
+        "transformers": "4.44.2"
+      }
+    ],
+    [
+      "openai[realtime]==1.40.0; python_version >= '3.9'\n\"httpx==0.27.2\",",
+      {
+        "openai": "1.40.0",
+        "httpx": "0.27.2"
+      }
+    ],
+    [
+      "  - pytorch=2.4.1=py3.12_cpu_0\n  - transformers=4.44.2",
+      {
+        "torch": "2.4.1",
+        "transformers": "4.44.2"
+      }
+    ],
+    [
+      "[[package]]\nname = \"openai\"\nversion = \"1.40.0\"\nsource = { registry = \"x\" }\n",
+      {
+        "openai": "1.40.0"
+      }
+    ],
+    [
+      "langchain-openai 1.4.0",
+      {
+        "langchain-openai": "1.4.0"
+      }
+    ],
+    [
+      "torchvision==0.19.1",
+      {
+        "torchvision": "0.19.1"
+      }
+    ],
+    [
+      "hello",
+      {}
+    ]
   ],
   "closest": [
-    ["4.44.2", ["5.27.1", "4.44.2"], "4.44.2"], ["2.4.0", ["2.16.0", "2.4.1"], "2.4.1"], ["2.4.1+cu121", ["2.4.1"], "2.4.1"],
-    ["2.40.1", ["2.4.1"], null], ["4", ["5.27.1", "4.44.2", "4.9.0"], "4.44.2"], ["9.9", ["5.27.1"], null], ["1.0", ["1.0.0"], "1.0.0"]
+    [
+      "4.44.2",
+      [
+        "5.27.1",
+        "4.44.2"
+      ],
+      "4.44.2"
+    ],
+    [
+      "2.4.0",
+      [
+        "2.16.0",
+        "2.4.1"
+      ],
+      "2.4.1"
+    ],
+    [
+      "2.4.1+cu121",
+      [
+        "2.4.1"
+      ],
+      "2.4.1"
+    ],
+    [
+      "2.40.1",
+      [
+        "2.4.1"
+      ],
+      null
+    ],
+    [
+      "4",
+      [
+        "5.27.1",
+        "4.44.2",
+        "4.9.0"
+      ],
+      "4.44.2"
+    ],
+    [
+      "9.9",
+      [
+        "5.27.1"
+      ],
+      null
+    ],
+    [
+      "1.0",
+      [
+        "1.0.0"
+      ],
+      "1.0.0"
+    ]
   ],
   "settle": [
-    [["httpx<0.28"], {"httpx": "0.27.2"}, "works"], [["httpx<0.28"], {"httpx": "0.28.0"}, "fixable"],
-    [["httpx<0.28"], {"openai": "1.40.0"}, "fixable"], [["a<2", "huggingface_hub==0.25.2"], {"a": "1.9", "huggingface-hub": "0.25.2"}, "works"],
-    [[], {"httpx": "0.27.2"}, "fixable"]
+    [
+      [
+        "httpx<0.28"
+      ],
+      {
+        "httpx": "0.27.2"
+      },
+      "works"
+    ],
+    [
+      [
+        "httpx<0.28"
+      ],
+      {
+        "httpx": "0.28.0"
+      },
+      "fixable"
+    ],
+    [
+      [
+        "httpx<0.28"
+      ],
+      {
+        "openai": "1.40.0"
+      },
+      "fixable"
+    ],
+    [
+      [
+        "a<2",
+        "huggingface_hub==0.25.2"
+      ],
+      {
+        "a": "1.9",
+        "huggingface-hub": "0.25.2"
+      },
+      "works"
+    ],
+    [
+      [],
+      {
+        "httpx": "0.27.2"
+      },
+      "fixable"
+    ]
   ],
   "known": [
-    {"slug": "proxies", "message": "TypeError: Client.__init__() got an unexpected keyword argument 'proxies'", "final": "TypeError: Client.__init__() got an unexpected keyword argument 'proxies'", "fix": ["httpx<0.28"]},
-    {"slug": "cached", "message": "ImportError: cannot import name 'cached_download' from 'huggingface_hub'", "final": "RuntimeError: Failed to import diffusers.pipelines because of the following error", "fix": ["huggingface-hub<0.26"]}
+    {
+      "slug": "proxies",
+      "message": "TypeError: Client.__init__() got an unexpected keyword argument 'proxies'",
+      "fix": [
+        "httpx<0.28"
+      ]
+    },
+    {
+      "slug": "cached",
+      "message": "ImportError: cannot import name 'cached_download' from 'huggingface_hub'",
+      "fix": [
+        "huggingface-hub<0.26"
+      ]
+    },
+    {
+      "slug": "blank",
+      "message": "ImportError",
+      "fix": [
+        "transformers<5.8.0"
+      ]
+    },
+    {
+      "slug": "float8",
+      "message": "AttributeError: module 'torch' has no attribute 'float8_e8m0fnu'",
+      "fix": [
+        "transformers<5.10.1"
+      ]
+    },
+    {
+      "slug": "numpy",
+      "message": "RuntimeError: Numpy is not available",
+      "fix": [
+        "numpy<2.0.0"
+      ]
+    },
+    {
+      "slug": "llama",
+      "message": "ImportError: LlamaForCausalLM requires the PyTorch library but it was not found in your environment. Check out the instructions on the",
+      "fix": [
+        "transformers<5.14.0"
+      ]
+    }
   ],
   "errors": [
-    ["Traceback (most recent call last):\n  File \"/home/me/app.py\", line 3\nTypeError: Client.__init__() got an unexpected keyword argument 'proxies'", [["proxies", true]]],
-    ["ImportError: cannot import name 'cached_download' from 'huggingface_hub' (/usr/lib/python3/site-packages/huggingface_hub/__init__.py)", [["cached", true]]],
-    ["got an unexpected keyword argument 'proxies' in Client.__init__", [["proxies", false]]],
-    ["ImportError: cannot import name 'other_thing' from 'somewhere'", []],
-    ["", []]
+    [
+      "Traceback (most recent call last):\n  File \"/home/me/app.py\", line 3\nTypeError: Client.__init__() got an unexpected keyword argument 'proxies'",
+      [
+        [
+          "proxies",
+          true
+        ]
+      ]
+    ],
+    [
+      "ImportError: cannot import name 'cached_download' from 'huggingface_hub' (/usr/lib/python3/site-packages/huggingface_hub/__init__.py)",
+      [
+        [
+          "cached",
+          true
+        ]
+      ]
+    ],
+    [
+      "got an unexpected keyword argument 'proxies' in Client.__init__",
+      [
+        [
+          "proxies",
+          false
+        ]
+      ]
+    ],
+    [
+      "ImportError: cannot import name 'other_thing' from 'somewhere'",
+      []
+    ],
+    [
+      "",
+      []
+    ],
+    [
+      "ImportError: \nSomething completely different about databases",
+      []
+    ],
+    [
+      "ImportError: cannot import name 'banana' from 'fruit'",
+      []
+    ],
+    [
+      "AttributeError: module 'torch' has no attribute 'compile'",
+      []
+    ],
+    [
+      "TypeError: Client.__init__() got an unexpected keyword argument 'timeout'",
+      []
+    ],
+    [
+      "RuntimeError: Failed to import diffusers.pipelines because of the following error (look up to see its traceback):\nNo module named 'foo'",
+      []
+    ],
+    [
+      "RuntimeError: Failed to import diffusers.pipelines because of the following error (look up to see its traceback):\ncannot import name 'cached_download' from 'huggingface_hub' (/x/huggingface_hub/__init__.py)",
+      [
+        [
+          "cached",
+          true
+        ]
+      ]
+    ],
+    [
+      "Numpy is not available",
+      [
+        [
+          "numpy",
+          true
+        ]
+      ]
+    ],
+    [
+      "RuntimeError: CUDA is not available",
+      []
+    ],
+    [
+      "ImportError: \nQwen2ForCausalLM requires the PyTorch library but it was not found in your environment. Check out the instructions on the\ninstallation page",
+      [
+        [
+          "llama",
+          false
+        ]
+      ]
+    ]
+  ],
+  "remedy": [
+    [
+      [
+        "a<2"
+      ],
+      "pin a<2"
+    ],
+    [
+      [
+        "six"
+      ],
+      "add six"
+    ],
+    [
+      [
+        "setuptools",
+        "a<2",
+        "b==3"
+      ],
+      "add setuptools and pin a<2 and b==3"
+    ],
+    [
+      [],
+      "change one of the two versions"
+    ]
   ]
 }

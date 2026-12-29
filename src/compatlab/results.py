@@ -127,7 +127,11 @@ def refresh(catalog: dict, data: Path, releases: Releases) -> dict:
 
 
 def _without_answer(cell: dict | None) -> bool:
-    return bool(cell) and (cell["raw"] in ("breaks", "unknown") or (cell["raw"] == "fixable" and not cell.get("fix")))
+    """Is there still something to find out: a fix, or the release that made the fix necessary?"""
+    if not cell or cell["raw"] in ("works", "conflict"):
+        return False
+    only_adds_a_package = cell.get("fix") and not any(sign in line for line in cell["fix"] for sign in "<=")
+    return cell["raw"] != "fixable" or not (cell.get("causes") or only_adds_a_package)
 
 
 def plan(catalog: dict, versions: dict, data: Path, *, budget: int, shards: int, only: str = "") -> list[list[dict]]:
@@ -310,11 +314,11 @@ def merge(catalog: dict, data: Path, results: list[dict], run: str = "") -> dict
     if recipes:
         save(data / "recipes.json", {"recipes": recipes})
         save(data / "locks" / "recipes.json", {"locks": locks["recipes"]})
-    seen = {
-        cell.get("error") for pair in pairs.values() for cell in pair["cells"].values() if cell["verdict"] != "unknown"
-    }
-    seen |= {entry.get("error") for recipe in recipes.values() for entry in recipe["history"]}
-    save(data / "errors.json", {"errors": {slug: errors[slug] for slug in sorted(errors) if slug in seen}})
+    known = [cell for pair in pairs.values() for cell in pair["cells"].values() if cell["verdict"] != "unknown"]
+    known += [entry for recipe in recipes.values() for entry in recipe["history"]]
+    seen = {result.get("error") for result in known}
+    book = {slug: {**errors[slug], "fixes": _fixes(slug, known)} for slug in sorted(errors) if slug in seen}
+    save(data / "errors.json", {"errors": book})
     return pairs
 
 
@@ -341,15 +345,23 @@ def _file_error(errors: dict, result: dict) -> str:
     slug = slugify(mark) or "error"
     if slug in errors and errors[slug]["signature"] != mark:
         slug = f"{slug[:80]}-{hashlib.sha256(mark.encode()).hexdigest()[:6]}"
-    known = errors.setdefault(slug, {"signature": mark, "first_seen": result["tested"], "fixes": []})
+    known = errors.setdefault(slug, {"signature": mark, "first_seen": result["tested"]})
     known.update({key: error[key] for key in ("type", "message", "final", "packages", "traceback")})
     known["step"] = result.get("step")
-    causes = result.get("causes") or []
-    # When one of the two versions is to blame, the fix is to hold that library back.
-    fix = {"fix": result.get("fix") or [f"{c['package']}<{c['first_bad']}" for c in causes], "causes": causes}
-    if fix["fix"] and fix not in known["fixes"]:
-        known["fixes"].append(fix)
     return slug
+
+
+def _fixes(slug: str, results: list[dict]) -> list[dict]:
+    """What solves this error in the results we have today, the fix that helped the most sets first."""
+    found: dict[str, list] = {}
+    for result in results:
+        causes = result.get("causes") or []
+        # When one of the two versions is to blame, the fix is to hold that library back.
+        fix = result.get("fix") or [f"{c['package']}<{c['first_bad']}" for c in causes]
+        if result.get("error") == slug and fix:
+            entry = {"fix": fix, "causes": causes}
+            found.setdefault(json.dumps(entry, sort_keys=True), [0, entry])[0] += 1
+    return [entry for _, entry in sorted(found.values(), key=lambda item: (-item[0], len(item[1]["fix"])))]
 
 
 def _remember_recipe(recipe: dict, entry: dict) -> dict:
