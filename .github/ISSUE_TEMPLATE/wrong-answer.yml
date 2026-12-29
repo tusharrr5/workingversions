@@ -1,0 +1,18 @@
+name: Report a wrong answer
+description: A set that we say works fails for you, or the other way round
+title: "Wrong: "
+body:
+  - type: input
+    id: page
+    attributes:
+      label: Link to the result
+    validations:
+      required: true
+  - type: textarea
+    id: seen
+    attributes:
+      label: What happens on your machine
+      description: The full error, your operating system, your Python version and the output of pip freeze.
+      render: text
+    validations:
+      required: true

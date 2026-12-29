@@ -72,3 +72,22 @@ def test_explain(api, monkeypatch, capsys):
     code, out = run(monkeypatch, capsys, ["explain", "-"], CASES["errors"][0][0])
     assert code == 0 and "Fix: pin httpx<0.28" in out
     assert "not seen this error" in run(monkeypatch, capsys, ["explain", "-"], "KeyError: 3")[1]
+
+
+def test_mcp_tools(api):
+    anyio = pytest.importorskip("anyio")
+    client = pytest.importorskip("mcp").Client
+    from compatlab.mcp_server import server
+
+    async def talk():
+        async with client(server) as agent:
+            names = {tool.name for tool in (await agent.list_tools()).tools}
+            assert names == {"check_versions", "explain_error", "compatible_versions", "working_sets"}
+            found = await agent.call_tool("check_versions", {"versions": "openai==1.40.1\nhttpx==0.29.0"})
+            assert found.structured_content["results"][0]["fix"] == ["httpx<0.28"]
+            fits = await agent.call_tool(
+                "compatible_versions", {"library": "httpx", "version": "0.29", "other": "OpenAI"}
+            )
+            assert fits.structured_content["works_with_pins"] == {"1.40.1": ["httpx<0.28"]}
+
+    anyio.run(talk)

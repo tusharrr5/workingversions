@@ -1,0 +1,32 @@
+name: Check AI library versions
+description: Stop builds that bring in AI library versions known to fail together
+author: tusharrr5
+branding:
+  icon: check-circle
+  color: green
+
+inputs:
+  file:
+    description: A requirements file, uv.lock, poetry.lock or saved pip freeze output
+    default: requirements.txt
+
+runs:
+  using: composite
+  steps:
+    - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      with:
+        enable-cache: false
+    - name: Check versions
+      shell: bash
+      env:
+        FILE: ${{ inputs.file }}
+      run: |
+        code=0
+        uvx --quiet --from "$GITHUB_ACTION_PATH" workingversions check "$FILE" > "$RUNNER_TEMP/versions.txt" || code=$?
+        cat "$RUNNER_TEMP/versions.txt"
+        { echo '```'; cat "$RUNNER_TEMP/versions.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+        if [ "$code" = 3 ]; then
+          echo "::warning::The version results could not be reached, so nothing was checked."
+          exit 0
+        fi
+        exit "$code"

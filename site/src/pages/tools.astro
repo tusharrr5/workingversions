@@ -4,6 +4,7 @@ import Command from '../components/Command.astro';
 import { absolute, brand, link, pairs } from '../lib/data.ts';
 
 const run = `uvx --from git+https://github.com/${brand.repo} ${brand.command}`;
+const agent = `${brand.command}[mcp] @ git+https://github.com/${brand.repo}`;
 const api = absolute('/api/v1');
 const sample = pairs.find((pair) => pair.name === 'transformers--huggingface-hub') ?? pairs[0];
 const files = [
@@ -33,9 +34,9 @@ const files = [
 
   <h2 id="mcp">Coding agents</h2>
   <p>Coding agents often suggest versions from memory that no longer fit together. This MCP server lets them look up tested sets instead. For Claude Code:</p>
-  <Command text={`claude mcp add ${brand.command} -- ${run} mcp`} />
+  <Command text={`claude mcp add ${brand.command} -- uvx --from "${agent}" ${brand.command} mcp`} />
   <p>For Cursor, VS Code and other clients, add this to the MCP settings:</p>
-  <Command text={JSON.stringify({ mcpServers: { [brand.command]: { command: 'uvx', args: ['--from', `git+https://github.com/${brand.repo}`, brand.command, 'mcp'] } } }, null, 2)} />
+  <Command text={JSON.stringify({ mcpServers: { [brand.command]: { command: 'uvx', args: ['--from', agent, brand.command, 'mcp'] } } }, null, 2)} />
   <p>There is also an <a href={link('/llms.txt')}>llms.txt</a> that explains the site to language models.</p>
 
   <h2 id="api">JSON API</h2>

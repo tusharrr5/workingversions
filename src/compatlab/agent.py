@@ -18,7 +18,7 @@ import json
 import urllib.request
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from packaging.utils import canonicalize_name
 from packaging.version import Version
@@ -191,7 +191,7 @@ class Investigation:
     def _go_back_by_weeks(self) -> Lock | None:
         """For a set with nothing pinned: when did the newest versions last work together?"""
         for days in (10, 30, 75, 150, 300):
-            moment = datetime.now(timezone.utc) - timedelta(days=days)
+            moment = datetime.now(UTC) - timedelta(days=days)
             try:
                 lock = self.lab.resolve(self.requirements, before=moment.strftime("%Y-%m-%dT00:00:00Z"))
             except (Conflict, Untestable):

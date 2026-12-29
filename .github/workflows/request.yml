@@ -1,0 +1,113 @@
+name: Test request
+
+# Someone opened an issue to ask for a set of versions. Test it, answer and close the issue.
+on:
+  issues:
+    types: [opened]
+
+permissions: {}
+
+jobs:
+  read:
+    if: startsWith(github.event.issue.title, 'Test ')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: read
+    outputs:
+      ok: ${{ steps.read.outputs.ok }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - name: Read the request
+        id: read
+        env:
+          # Text from strangers only travels in variables. The parser accepts names from our catalog and nothing else.
+          BODY: ${{ github.event.issue.body }}
+          AUTHOR: ${{ github.event.issue.user.login }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          recent=$(gh issue list --repo "$GITHUB_REPOSITORY" --state all --limit 50 --author "$AUTHOR" --search "created:>=$(date -u -d '1 day ago' +%F)" --json number --jq length)
+          echo "ok=$(uv run --no-dev python -m compatlab.cli lab request --recent "$recent")" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: request
+          path: |
+            plan.json
+            note.md
+
+  test:
+    needs: read
+    if: needs.read.outputs.ok == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    # This job runs third-party packages, so it holds no secrets and cannot write anywhere.
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: request
+      - run: uv run --no-dev python -m compatlab.cli lab run --shard 0 --minutes 30
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: results
+          path: results
+
+  answer:
+    needs: [read, test]
+    if: ${{ !cancelled() && needs.read.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      issues: write
+    # This job never installs or runs the tested packages.
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: request
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: needs.test.result == 'success'
+        with:
+          name: results
+          path: results
+      - name: Publish and reply
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE: ${{ github.event.issue.number }}
+          TESTED: ${{ needs.test.result }}
+        run: |
+          done=true
+          if [ "$TESTED" = success ]; then
+            uv run --no-dev python -m compatlab.cli lab merge --run "$GITHUB_RUN_ID"
+            uv run --no-dev python -m compatlab.cli lab answer > note.md || done=false
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add data
+            if ! git diff --cached --quiet; then
+              git commit -q -m "data: requested in #$ISSUE"
+              for _ in 1 2 3; do git pull -q --rebase && git push -q && break; sleep 5; done
+            fi
+          elif [ ! -s note.md ]; then
+            echo "The test could not finish this time. Someone will look at it." > note.md
+            done=false
+          fi
+          gh issue comment "$ISSUE" --repo "$GITHUB_REPOSITORY" --body-file note.md
+          if [ "$done" = true ]; then gh issue close "$ISSUE" --repo "$GITHUB_REPOSITORY"; fi

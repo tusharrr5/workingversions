@@ -1,0 +1,79 @@
+# Design
+
+## What this is
+
+An agent that installs AI libraries together, runs them, and publishes which versions really work. pip and uv only
+check the version ranges that packages declare. Those ranges are often too wide, so a set can install and still fail.
+
+It is for developers who use Python AI libraries, and for the coding agents that write their requirements.
+
+## Goals
+
+- Answer three questions: Do these versions work together? What does this error mean? Which versions should I use?
+- Never publish a guess. Every answer has a run behind it.
+- Cost nothing to run: no server, no database, no paid model.
+- Be useful outside the website, through JSON, a command line tool, an MCP server and a GitHub Action.
+
+## Not goals
+
+- GPU-only behaviour. Tests use the CPU build of PyTorch on Linux x86-64, and every page says so.
+- Security scanning and licence checks.
+- Testing the user's own code.
+
+## How a set is judged
+
+| Result | Meaning |
+| --- | --- |
+| `works` | It installs and the test program finishes |
+| `fixable` | It installs and fails, and holding back other packages makes it pass |
+| `breaks` | It installs and fails, and nothing around it helps |
+| `conflict` | The installer refuses the set |
+| `unknown` | It could not be tested fairly |
+
+Four rules keep wrong answers out:
+
+1. A failure has to happen twice in fresh environments.
+2. `breaks` is only published when both versions pass the same test in some other set. Otherwise the pair is not to
+   blame, and the result is `unknown`.
+3. Network errors, full disks and timeouts never count against a version.
+4. A fix is published only after it passes in a fresh environment.
+
+## The repair agent
+
+1. **Remember.** Try fixes that worked for the same error before.
+2. **Go back in time.** Resolve the other packages as they were on the day the pinned versions came out. If that set
+   passes, something released later is to blame.
+3. **Rank the suspects.** Compare both sets. A small open model (Qwen3.5 4B, run by llama.cpp inside the test job) reads
+   the error and orders the packages that changed. Fixed rules order them too, and both orders are stored, so the model
+   can be measured against the rules.
+4. **Find the smallest group.** Put packages back in halves until only the ones that matter are left.
+5. **Find the release.** Search the releases between the good and the bad version for the first one that fails.
+6. **Prove it.** Run the fix in a new environment.
+
+The model never decides an answer. It only decides which test runs first, so a bad guess costs time and nothing else.
+
+## Parts
+
+| Part | Job |
+| --- | --- |
+| `src/compatlab/catalog.json` | The libraries, pairs and working sets to test |
+| `src/compatlab/probes.py` | The small programs that put libraries to work |
+| `src/compatlab/lab.py` | Chooses versions, builds environments and runs the programs |
+| `src/compatlab/agent.py` | The repair agent |
+| `src/compatlab/results.py` | Plans each night and publishes results |
+| `src/compatlab/check.py`, `mcp_server.py` | What users run |
+| `data/` | The published results |
+| `site/` | The website, built from `data/` |
+| `.github/workflows/` | The nightly run, test requests, the website and the project's own tests |
+
+## Approaches considered
+
+- **Read package metadata only.** Fast and complete, but it repeats the claims that turn out to be wrong.
+- **Ask a language model.** Cheap, but it gives stale or invented versions with full confidence.
+- **Run everything.** Slower and limited to popular versions, but the answers are true. This is the one we chose.
+
+## Security
+
+Test jobs run packages from strangers. They have read-only access, no secrets and a clean environment, and they cannot
+publish. A separate job that never runs those packages checks and commits the results. Requests from issues are read by
+a parser that only accepts library names from the catalog and versions that exist on PyPI.

@@ -1,0 +1,14 @@
+name: Ask for a test
+description: The agent installs and runs your versions, then replies here
+title: "Test "
+body:
+  - type: textarea
+    id: versions
+    attributes:
+      label: Versions
+      description: Two libraries that we test together, one per line. Keep the title starting with "Test".
+      placeholder: |
+        transformers==4.44.2
+        huggingface-hub==2.8.0
+    validations:
+      required: true

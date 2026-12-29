@@ -38,6 +38,10 @@ def lab_commands(argv: list[str]) -> int:
     merge = commands.add_parser("merge", help="publish results into the data folder")
     merge.add_argument("--results", type=Path, default=Path("results"))
     merge.add_argument("--run", default="")
+    request = commands.add_parser("request", help="turn an issue (in BODY) into a plan")
+    request.add_argument("--recent", type=int, default=0)
+    answer = commands.add_parser("answer", help="write the reply to a request")
+    answer.add_argument("--plan", type=Path, default=Path("plan.json"))
     options = parser.parse_args(argv)
     catalog = json.loads((HERE / "catalog.json").read_text())
 
@@ -65,6 +69,25 @@ def lab_commands(argv: list[str]) -> int:
         ]
         results.merge(catalog, options.data, found, options.run)
         print(f"Published {len(found)} results")
+    elif options.command == "request":
+        job, note = results.read_request(catalog, Releases(), os.environ.get("BODY", ""), options.recent)
+        Path("plan.json").write_text(json.dumps([[job]] if job else []))
+        Path("note.md").write_text(note)
+        print("true" if job else "false")
+    elif options.command == "answer":
+        from . import check
+
+        [[job]] = json.loads(options.plan.read_text())
+        a, b = job["pair"].split("--")
+        key = f"{job['a']}|{job['b']}"
+        cell = json.loads((options.data / "pairs" / f"{job['pair']}.json").read_text())["cells"].get(key)
+        if cell is None:
+            print("The test did not finish, so there is no answer yet. It will be tried again.")
+            return 1
+        url = f"{check.SITE}/pairs/{a}-{b}/#{job['a']}+{job['b']}"
+        result = {**cell, "asked": {a: job["a"], b: job["b"]}, "url": url}
+        print("```\n" + check.write_out({"results": [result], "not_tested": []}) + "\n```")
+        print(f"[See the full result]({url}). The page updates a few minutes after this comment.")
     return 0
 
 
@@ -84,7 +107,7 @@ def user_commands(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(
         prog=BRAND["command"], description="Check AI library versions against real test runs."
     )
-    commands = parser.add_subparsers(dest="command", required=True, metavar="check | explain")
+    commands = parser.add_subparsers(dest="command", required=True, metavar="check | explain | mcp")
     for name, about in (
         ("check", "check a requirements file, a lock file, or what is installed here"),
         ("explain", "find the cause and the fix for an error"),

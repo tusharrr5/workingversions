@@ -2,15 +2,19 @@
 name = "workingversions"
 version = "0.1.0"
 description = "Find out which versions of AI libraries really work together, from real test runs."
-requires-python = ">=3.10"
+readme = "README.md"
+requires-python = ">=3.11"
 license = "Apache-2.0"
 dependencies = ["packaging>=23"]
+
+[project.optional-dependencies]
+mcp = ["mcp>=2.4,<3"]
 
 [project.scripts]
 workingversions = "compatlab.cli:main"
 
 [dependency-groups]
-dev = ["pytest>=8", "ruff>=0.8"]
+dev = ["mcp>=2.4,<3", "pytest>=8", "ruff>=0.8"]
 
 [build-system]
 requires = ["hatchling"]

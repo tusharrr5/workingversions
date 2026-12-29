@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import shutil
 import subprocess
 import threading
@@ -11,6 +12,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+from packaging.utils import canonicalize_name
 from packaging.version import Version
 
 from .agent import ModelRanker, judge
@@ -19,6 +21,7 @@ from .releases import Release, Releases, fetch
 
 # Public download counts per version, from ClickHouse's copy of the PyPI statistics.
 DOWNLOADS = "https://sql-clickhouse.clickhouse.com/?user=demo"
+REQUESTS_A_DAY = 5
 ALWAYS_FRESH = 150
 KNOWN = ("works", "fixable", "breaks", "conflict")
 
@@ -141,11 +144,7 @@ def plan(catalog: dict, versions: dict, data: Path, *, budget: int, shards: int,
                 old = cells.get(f"{a['version']}|{b['version']}")
                 if only == "failing" and not _without_answer(old):
                     continue
-                job = {
-                    "pair": name, "a": a["version"], "b": b["version"], "probe": pair["probe"],
-                    "pins": [f"{pair['a']}=={a['version']}", f"{pair['b']}=={b['version']}"],
-                    "extras": pair["with"], "cost": 4 if pair.get("heavy") else 1,
-                }  # fmt: skip
+                job = make_job(pair, a["version"], b["version"])
                 if old and old["raw"] in KNOWN and old.get("lock") and only != "failing":
                     job["last"] = old["lock"]
                 used = share[pair["a"], a["version"]] * share[pair["b"], b["version"]]
@@ -176,6 +175,37 @@ def plan(catalog: dict, versions: dict, data: Path, *, budget: int, shards: int,
                 },
             )
     return [part for part in split(chosen, shards) if part]
+
+
+def make_job(pair: dict, a: str, b: str) -> dict:
+    return {
+        "pair": name_of(pair), "a": a, "b": b, "probe": pair["probe"], "pins": [f"{pair['a']}=={a}", f"{pair['b']}=={b}"],
+        "extras": pair["with"], "cost": 4 if pair.get("heavy") else 1,
+    }  # fmt: skip
+
+
+def read_request(catalog: dict, releases, body: str, recent: int = 0) -> tuple[dict | None, str]:
+    """Turn an issue written by a stranger into one job, or say why not. Only names from the catalog get through."""
+    if recent > REQUESTS_A_DAY:
+        return None, f"That is more than {REQUESTS_A_DAY} requests in one day. Please send the rest tomorrow."
+    asked = {}
+    for name, version in re.findall(r"^([A-Za-z0-9][\w.-]{0,60})==(\d[\w.]{0,20})\s*$", body, re.M):
+        if (known := canonicalize_name(name)) in catalog["libraries"]:
+            asked.setdefault(known, version)
+    pair = next((p for p in catalog["pairs"] if {p["a"], p["b"]} <= set(asked)), None)
+    if pair is None:
+        pairs = ", ".join(f"{p['a']} with {p['b']}" for p in catalog["pairs"])
+        return (
+            None,
+            f"Please name two libraries that we test together, one per line, like `openai==1.40.0`. We test: {pairs}.",
+        )
+    for name in (pair["a"], pair["b"]):
+        if asked[name] not in {release.version for release in releases.of(name)}:
+            return (
+                None,
+                f"There is no {name} {asked[name]} that installs on Python 3.12 for Linux. Please check the number.",
+            )
+    return make_job(pair, asked[pair["a"]], asked[pair["b"]]), ""
 
 
 def split(jobs: list[dict], shards: int) -> list[list[dict]]:
