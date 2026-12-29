@@ -21,3 +21,26 @@ jobs:
       - run: uv run ruff check src tests
       - run: uv run ruff format --check src tests
       - run: uv run pytest -q
+
+  # The action that other projects use, against the live results.
+  action:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: |
+          printf 'openai==1.55.3\nhttpx==0.28.1\n' > good.txt
+          printf 'openai==1.40.1\nhttpx==0.28.1\n' > bad.txt
+      - uses: ./
+        with:
+          file: good.txt
+      - uses: ./
+        id: bad
+        continue-on-error: true
+        with:
+          file: bad.txt
+      - run: test "$OUTCOME" = failure
+        env:
+          OUTCOME: ${{ steps.bad.outcome }}

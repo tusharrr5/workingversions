@@ -20,7 +20,7 @@ function el(tag: string, attributes: Record<string, string> = {}, ...children: C
   node.append(...children.filter((child): child is Node | string => Boolean(child)));
   return node;
 }
-const command = (text: string) => el('div', { class: 'command' }, el('code', {}, text), el('button', { type: 'button', 'data-copy': text }, 'Copy'));
+const command = (text: string) => el('div', { class: 'command' }, el('code', {}, ...text.split(/(\s+)/).map((part) => (part.trim() ? el('span', {}, part) : part))), el('button', { type: 'button', 'data-copy': text }, 'Copy'));
 const request = (a: string, va: string, b: string, vb: string) =>
   `https://github.com/${repo}/issues/new?template=test-request.yml&title=${encodeURIComponent(`Test ${a} ${va} with ${b} ${vb}`)}&versions=${encodeURIComponent(`${a}==${va}\n${b}==${vb}`)}`;
 

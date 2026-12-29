@@ -103,6 +103,7 @@ h1.long { font-size: clamp(1.45rem, 1.1rem + 1.7vw, 2.35rem); font-stretch: 104%
 .command { display: flex; align-items: flex-start; gap: 0.5rem; background: var(--sheet); border: 1px solid var(--line); border-radius: 7px; margin: 0.5rem 0 1rem; max-width: 52rem; }
 .command code, .command pre { flex: 1; min-width: 0; margin: 0; padding: 0.72rem 0 0.72rem 1rem; overflow-x: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
 .command pre code { padding: 0; }
+.command span, p code, li code { white-space: nowrap; }
 .command button { all: unset; cursor: pointer; color: var(--brand); font-weight: 620; font-size: 0.95rem; padding: 0.62rem 1rem; }
 .command button:focus-visible { outline: 3px solid var(--brand); outline-offset: -3px; }
 .trace { background: var(--sheet); border: 1px solid var(--line); border-radius: 7px; padding: 1rem; overflow-x: auto; font-size: 0.86rem; line-height: 1.5; max-height: 26rem; }
@@ -123,6 +124,7 @@ summary { cursor: pointer; font-weight: 640; padding: 0.3rem 0; }
 }
 @media (max-width: 40rem) {
   body { font-size: 1rem; }
+  .top nav { flex-wrap: wrap; overflow-x: visible; }
   main { padding-top: 1.4rem; }
   .rows > li { grid-template-columns: 1fr; }
   .rows .side { grid-column: 1; grid-row: auto; white-space: normal; }

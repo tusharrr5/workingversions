@@ -1,5 +1,7 @@
 ---
 interface Props { text: string }
 const { text } = Astro.props;
+// Keep an option such as --from in one piece when the line wraps.
+const parts = text.split(/(\s+)/);
 ---
-<div class="command"><pre><code>{text}</code></pre><button type="button" data-copy={text}>Copy</button></div>
+<div class="command"><pre><code>{parts.map((part) => (part.trim() && part.length < 26 ? <span>{part}</span> : part))}</code></pre><button type="button" data-copy={text}>Copy</button></div>
