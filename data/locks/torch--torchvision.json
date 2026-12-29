@@ -10,6 +10,7 @@
     "7b046f8970ae": ["filelock==4.7.0", "fsspec==2026.9.0", "jinja2==3.1.6", "markupsafe==3.0.4", "mpmath==1.3.0", "networkx==3.7", "numpy==2.6.0", "pillow==13.0.0", "setuptools==84.2.1", "sympy==1.14.0", "torch==2.13.0+cpu", "torchvision==0.28.0+cpu", "typing-extensions==4.16.0"],
     "cf9cff902f36": ["filelock==4.7.0", "fsspec==2026.9.0", "jinja2==3.1.6", "markupsafe==3.0.4", "mpmath==1.3.0", "networkx==3.7", "numpy==2.6.0", "pillow==13.0.0", "setuptools==84.2.1", "sympy==1.14.0", "torch==2.14.1+cpu", "torchvision==0.29.2+cpu", "typing-extensions==4.16.0"],
     "27d01333d925": ["filelock==4.7.0", "fsspec==2026.9.0", "jinja2==3.1.6", "markupsafe==3.0.4", "mpmath==1.3.0", "networkx==3.7", "numpy==2.6.0", "pillow==13.0.0", "setuptools==84.2.1", "sympy==1.14.0", "torch==2.15.0+cpu", "torchvision==0.29.2+cpu", "typing-extensions==4.16.0"],
-    "df68ac7444d5": ["filelock==4.7.0", "fsspec==2026.9.0", "jinja2==3.1.6", "markupsafe==3.0.4", "mpmath==1.3.0", "networkx==3.7", "numpy==2.6.0", "pillow==13.0.0", "setuptools==84.2.1", "sympy==1.14.0", "torch==2.16.0+cpu", "torchvision==0.29.2+cpu", "typing-extensions==4.16.0"]
+    "df68ac7444d5": ["filelock==4.7.0", "fsspec==2026.9.0", "jinja2==3.1.6", "markupsafe==3.0.4", "mpmath==1.3.0", "networkx==3.7", "numpy==2.6.0", "pillow==13.0.0", "setuptools==84.2.1", "sympy==1.14.0", "torch==2.16.0+cpu", "torchvision==0.29.2+cpu", "typing-extensions==4.16.0"],
+    "3e9ed2053fec": ["filelock==4.7.0", "fsspec==2026.9.0", "jinja2==3.1.6", "markupsafe==3.0.4", "mpmath==1.3.0", "networkx==3.7", "numpy==1.26.4", "pillow==13.0.0", "sympy==1.14.0", "torch==2.2.2+cpu", "torchvision==0.17.2+cpu", "typing-extensions==4.16.0"]
   }
 }
