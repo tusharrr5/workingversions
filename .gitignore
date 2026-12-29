@@ -6,5 +6,5 @@ node_modules/
 site/dist/
 site/.astro/
 results/
-plan.json
+plan*.json
 .DS_Store
