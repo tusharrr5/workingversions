@@ -94,6 +94,24 @@ def test_goes_back_in_time_for_packages_that_either_library_brings():
     assert judge(lab, FakeReleases(), job(), memory={})["fix"] == ["hub<0.26"]
 
 
+def test_names_the_release_when_one_of_the_two_versions_is_to_blame():
+    # Like openai 1.40 with httpx 0.29: no extra pin can help, but we can still say which httpx started it.
+    memory = {}
+    lab = FakeLab(hub_break)
+    result = judge(lab, FakeReleases(), job(b="0.30", pins=["app==1.0", "hub==0.30"]), memory=memory)
+    assert (result["raw"], result["fix"]) == ("breaks", [])
+    cause = {"package": "hub", "last_good": "0.25", "first_bad": "0.26", "released": "2024-07-01"}
+    assert result["causes"] == [cause]
+    first, lab.runs = lab.runs, 0
+    again = judge(lab, FakeReleases(), job(b="0.28", pins=["app==1.0", "hub==0.28"]), memory=memory)
+    assert again["causes"] == [cause] and lab.runs < first  # it learns, and still checks both sides of the edge
+
+
+def test_no_release_is_named_when_nothing_helps():
+    result = judge(FakeLab(lambda lock: "always broken"), FakeReleases(), job(), memory={})
+    assert (result["raw"], result["causes"]) == ("breaks", [])
+
+
 def test_the_fix_is_proven_in_a_fresh_environment():
     lab = FakeLab(hub_break)
     result = judge(lab, FakeReleases(), job(), memory={})

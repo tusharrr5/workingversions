@@ -83,6 +83,12 @@ def test_errors_are_stored_once_and_become_lessons(tmp_path):
     assert ["x==0.9"] in locks.values()
 
 
+def test_a_release_to_blame_becomes_the_fix_for_its_error(tmp_path):
+    causes = [{"package": "tool", "last_good": "0.9", "first_bad": "1.0", "released": "2024-02-02"}]
+    merge(CATALOG, tmp_path, [result("1.0", "1.0", "breaks", error=FAILED, fix=[], causes=causes)])
+    assert lessons(tmp_path) == {"ImportError: no x": [{"fix": ["tool<1.0"], "causes": causes}]}
+
+
 def test_new_sets_come_first_and_known_ones_carry_their_lock(tmp_path):
     merge(CATALOG, tmp_path, [result("1.0", "1.0", "works"), result("1.0", "2.0", "unknown")])
     [jobs] = plan(CATALOG, VERSIONS, tmp_path, budget=2, shards=1)

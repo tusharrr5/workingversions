@@ -344,7 +344,9 @@ def _file_error(errors: dict, result: dict) -> str:
     known = errors.setdefault(slug, {"signature": mark, "first_seen": result["tested"], "fixes": []})
     known.update({key: error[key] for key in ("type", "message", "final", "packages", "traceback")})
     known["step"] = result.get("step")
-    fix = {"fix": result.get("fix"), "causes": result.get("causes")}
+    causes = result.get("causes") or []
+    # When one of the two versions is to blame, the fix is to hold that library back.
+    fix = {"fix": result.get("fix") or [f"{c['package']}<{c['first_bad']}" for c in causes], "causes": causes}
     if fix["fix"] and fix not in known["fixes"]:
         known["fixes"].append(fix)
     return slug
@@ -356,7 +358,7 @@ def _remember_recipe(recipe: dict, entry: dict) -> dict:
 
 
 def be_fair(pairs: dict) -> None:
-    """Blame a pair only if both versions passed this same test in some other set."""
+    """Blame a pair only if both versions passed this same test in some other set, or the agent found the release."""
     proven = set()
     for pair in pairs.values():
         for key, cell in pair["cells"].items():
@@ -366,5 +368,5 @@ def be_fair(pairs: dict) -> None:
     for pair in pairs.values():
         for key, cell in pair["cells"].items():
             a, b = key.split("|")
-            fair = {(pair["probe"], pair["a"], a), (pair["probe"], pair["b"], b)} <= proven
+            fair = bool(cell.get("causes")) or {(pair["probe"], pair["a"], a), (pair["probe"], pair["b"], b)} <= proven
             cell["verdict"] = "unknown" if cell["raw"] == "breaks" and not fair else cell["raw"]

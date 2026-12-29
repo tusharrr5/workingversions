@@ -46,6 +46,11 @@ class Finding:
     ranks: dict | None = None
 
 
+def _day_after(uploaded: str) -> str:
+    moment = datetime.fromisoformat(uploaded.replace("Z", "+00:00")) + timedelta(days=1)
+    return moment.strftime("%Y-%m-%dT00:00:00Z")
+
+
 class OutOfBudget(Exception):
     pass
 
@@ -121,6 +126,8 @@ class Investigation:
     def solve(self) -> Finding:
         try:
             finding = self._remember() or self._find_cause()
+            if finding is None and self.base is None:
+                finding = self._blame_a_pin()
         except OutOfBudget:
             finding = None
         if finding is None:
@@ -163,6 +170,38 @@ class Investigation:
                 return Finding("fixable", fix, causes, lock, ranks=ranks)
         return None
 
+    def _blame_a_pin(self) -> Finding | None:
+        """Nothing around the two versions helps, so the newer one is the cause. Find the release that started it."""
+        if len(self.pins) != 2:
+            return None
+        (uploaded, older), (_, newer) = sorted((self.releases.uploaded(*pin.split("==")), pin) for pin in self.pins)
+        name, version = newer.split("==")
+        self.requirements = [older, *self.extras]
+        for known in self.memory.get(self.signature, []):
+            for cause in known["causes"]:
+                if cause["package"] == name and Version(cause["last_good"]) < Version(version):
+                    good, bad = cause["last_good"], cause["first_bad"]
+                    if self._attempt(f"Try {name}=={good}", [f"{name}=={good}"]) and (
+                        bad == version or not self._attempt(f"Try {name}=={bad}", [f"{name}=={bad}"])
+                    ):
+                        return Finding("breaks", causes=[cause])
+        try:
+            era = self.lab.resolve([older, name, *self.extras], before=_day_after(uploaded)).versions()
+        except (Conflict, Untestable):
+            return None
+        old = era.get(canonicalize_name(name))
+        if not old or Version(old) >= Version(version):
+            return None
+        if not self._attempt(f"Use {name} {old}, the newest when {older} came out", [f"{name}=={old}"]):
+            return None
+        good, bad = self._edge(Suspect(name, old, version), [])
+        if not self._attempt("Prove it in a fresh environment", [f"{name}<{bad}"], fresh=True):
+            return None
+        cause = {"package": name, "last_good": good, "first_bad": bad}
+        cause["released"] = self.releases.uploaded(name, bad)[:10]
+        self.memory.setdefault(self.signature, []).append({"fix": [f"{name}<{bad}"], "causes": [cause]})
+        return Finding("breaks", causes=[cause])
+
     def _go_back_in_time(self) -> Lock | None:
         """Use the packages from the day each pinned version came out, wherever they still fit."""
         if not self.pins:
@@ -173,11 +212,10 @@ class Investigation:
             dated.append((self.releases.uploaded(name, version), pin))
         tried = {self.lock.id}
         for uploaded, pin in sorted(dated):
-            next_day = datetime.fromisoformat(uploaded.replace("Z", "+00:00")) + timedelta(days=1)
             # Everything that existed by then, so packages needed by either library go back as well.
             existing = [other for when, other in dated if when[:10] <= uploaded[:10]]
             try:
-                era = self.lab.resolve([*existing, *self.extras], before=next_day.strftime("%Y-%m-%dT00:00:00Z"))
+                era = self.lab.resolve([*existing, *self.extras], before=_day_after(uploaded))
                 lock = self.lab.resolve(self.requirements, prefer=era)
             except (Conflict, Untestable):
                 continue
