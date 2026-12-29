@@ -163,6 +163,11 @@ def write_out(report: dict) -> str:
         }
         lines.append(says[result["verdict"]])
         asked, near = result["asked"], result.get("near") or {}
+        tested = result.get("tested_versions", asked)
+        if tested != asked:
+            lines.append(f"        based on our test of {' with '.join(f'{n} {v}' for n, v in tested.items())}")
+        if result["verdict"] == "unknown" and result.get("reason"):
+            lines.append(f"        {result['reason']}")
         for name, version in near.items():
             kept = " ".join(f"{other} {v}" for other, v in asked.items() if other != name)
             lines.append(f"        works: {name} {version} with {kept}")

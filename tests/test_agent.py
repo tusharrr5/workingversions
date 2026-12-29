@@ -15,6 +15,7 @@ HISTORY = {
     "net": ["0.27:2024-01-01", "0.28:2024-08-01", "0.29:2024-10-01"],
     "misc": ["1.0:2024-01-01", "1.1:2024-07-01"],
     "other": ["5.0:2024-01-01", "6.0:2024-07-01"],
+    "six": ["1.17:2023-01-01"],
 }
 
 
@@ -92,6 +93,26 @@ def test_goes_back_in_time_for_packages_that_either_library_brings():
     # app is the newer pin, and only tool brings hub. torch 2.2 with torchvision 0.17 and NumPy 2 looks like this.
     lab = FakeLab(hub_break, needed_by={"hub": "tool"})
     assert judge(lab, FakeReleases(), job(), memory={})["fix"] == ["hub<0.26"]
+
+
+def test_adds_the_package_that_a_library_forgot_to_ask_for():
+    lab = FakeLab(lambda lock: None if "six" in lock else "No module named 'six'", needed_by={"six": "six"})
+    result = judge(lab, FakeReleases(), job(), memory={})
+    assert (result["raw"], result["fix"], result["causes"]) == ("fixable", ["six"], [])
+    assert lab.fresh_runs > 0
+
+
+def test_never_installs_an_unknown_package_named_in_an_error():
+    asked = []
+
+    class Watched(FakeLab):
+        def resolve(self, requirements, **options):
+            asked.extend(requirements)
+            return super().resolve(requirements, **options)
+
+    result = judge(Watched(lambda lock: "No module named 'totally_new_thing'"), FakeReleases(), job(), memory={})
+    assert result["raw"] == "breaks"
+    assert not any("totally" in line for line in asked)
 
 
 def test_names_the_release_when_one_of_the_two_versions_is_to_blame():

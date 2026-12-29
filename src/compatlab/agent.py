@@ -15,6 +15,7 @@ A language model may choose the order in step 4. It never decides a verdict and 
 from __future__ import annotations
 
 import json
+import re
 import urllib.request
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -27,6 +28,26 @@ from .lab import Conflict, Lab, Lock, Untestable, now, signature
 from .releases import Releases
 
 BUDGET = 26
+
+# Packages that libraries use without asking for them. An error message is not a safe source of names, so only
+# these may be added: a failing library can never make us install something unknown.
+FORGOTTEN = {
+    "cv2": "opencv-python-headless",
+    "einops": "einops",
+    "google": "protobuf",
+    "matplotlib": "matplotlib",
+    "packaging": "packaging",
+    "pandas": "pandas",
+    "PIL": "pillow",
+    "psutil": "psutil",
+    "requests": "requests",
+    "scipy": "scipy",
+    "sentencepiece": "sentencepiece",
+    "six": "six",
+    "sklearn": "scikit-learn",
+    "tiktoken": "tiktoken",
+    "yaml": "pyyaml",
+}
 
 
 @dataclass(frozen=True)
@@ -125,7 +146,7 @@ class Investigation:
 
     def solve(self) -> Finding:
         try:
-            finding = self._remember() or self._find_cause()
+            finding = self._remember() or self._add_what_is_missing() or self._find_cause()
             if finding is None and self.base is None:
                 finding = self._blame_a_pin()
         except OutOfBudget:
@@ -144,6 +165,18 @@ class Investigation:
             if lock:
                 return Finding("fixable", known["fix"], known["causes"], lock)
         return None
+
+    def _add_what_is_missing(self) -> Finding | None:
+        """Some libraries use a package without asking for it. Then adding that package is the whole fix."""
+        missing = re.search(r"No module named '(\w+)", self.error["message"])
+        package = FORGOTTEN.get(missing[1]) if missing else None
+        if not package or package in self.lock.versions() or not self._attempt(f"Add {package}", [package]):
+            return None
+        lock = self._attempt("Prove the fix in a fresh environment", [package], fresh=True)
+        if not lock:
+            return None
+        self.memory.setdefault(self.signature, []).append({"fix": [package], "causes": []})
+        return Finding("fixable", [package], [], lock)
 
     def _find_cause(self) -> Finding | None:
         self.base = self._go_back_in_time()

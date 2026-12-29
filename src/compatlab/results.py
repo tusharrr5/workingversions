@@ -370,3 +370,6 @@ def be_fair(pairs: dict) -> None:
             a, b = key.split("|")
             fair = bool(cell.get("causes")) or {(pair["probe"], pair["a"], a), (pair["probe"], pair["b"], b)} <= proven
             cell["verdict"] = "unknown" if cell["raw"] == "breaks" and not fair else cell["raw"]
+            if cell["raw"] == "breaks":
+                alone = [f"{n} {v}" for n, v in ((pair["a"], a), (pair["b"], b)) if (pair["probe"], n, v) not in proven]
+                cell["reason"] = "" if fair else f"{' and '.join(alone)} failed this test in every set we tried."

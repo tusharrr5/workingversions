@@ -83,6 +83,16 @@ def test_errors_are_stored_once_and_become_lessons(tmp_path):
     assert ["x==0.9"] in locks.values()
 
 
+def test_says_so_when_a_version_fails_in_every_set(tmp_path):
+    bad = [result("1.0", other, "breaks", error=FAILED) for other in ("1.0", "2.0")]
+    merge(CATALOG, tmp_path, [*bad, result("2.0", "1.0", "works"), result("2.0", "2.0", "works")])
+    cell = cells(tmp_path)["1.0|1.0"]
+    assert (cell["verdict"], cell["reason"]) == ("unknown", "app 1.0 failed this test in every set we tried.")
+    merge(CATALOG, tmp_path, [result("1.0", "2.0", "works")])
+    cell = cells(tmp_path)["1.0|1.0"]
+    assert (cell["verdict"], cell["reason"]) == ("breaks", "")
+
+
 def test_a_release_to_blame_becomes_the_fix_for_its_error(tmp_path):
     causes = [{"package": "tool", "last_good": "0.9", "first_bad": "1.0", "released": "2024-02-02"}]
     merge(CATALOG, tmp_path, [result("1.0", "1.0", "breaks", error=FAILED, fix=[], causes=causes)])

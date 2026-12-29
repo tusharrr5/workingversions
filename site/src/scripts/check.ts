@@ -37,8 +37,8 @@ function answer({ a, b, va, vb, result, asked, onGrid }: Shown) {
   }
   if (verdict === 'breaks') card.append(el('p', {}, `They install, then fail when you ${step}. ${causes[0] ? `${causes[0].package} ${causes[0].first_bad} started this. ` : ''}No extra pin fixes it.`));
   if (verdict === 'conflict') card.append(el('p', {}, 'The installer refuses this set, because the two packages ask for different versions of something.'), el('p', { class: 'soft' }, reason ?? ''));
-  if (verdict === 'unknown') card.append(el('p', {}, 'We could not test this set fairly, so we make no claim.'), el('p', { class: 'soft' }, reason ?? ''));
-  if (verdict === 'breaks' || verdict === 'conflict') {
+  if (verdict === 'unknown') card.append(el('p', {}, error ? 'This set failed our test, but we cannot blame the pair.' : 'We could not test this set fairly, so we make no claim.'), el('p', { class: 'soft' }, reason ?? ''));
+  if (verdict === 'breaks' || verdict === 'conflict' || verdict === 'unknown') {
     const swaps = [[a, va, b, near[b]], [b, vb, a, near[a]]].filter(([, , , version]) => version);
     if (swaps.length) card.append(el('p', {}, swaps.length > 1 ? 'Either of these works:' : 'This works:'));
     for (const [keep, version, change, to] of swaps) card.append(command(`uv pip install "${keep}==${version}" "${change}==${to}"`));
