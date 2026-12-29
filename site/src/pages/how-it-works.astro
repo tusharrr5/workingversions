@@ -52,6 +52,9 @@ const proven = allCells.filter((cell) => cell.verdict === 'fixable' && cell.fix?
   <h2>What it cannot tell you</h2>
   <p>Problems that only appear on a GPU, on Windows, on a Mac or with another Python version are not covered. The programs are short, so a rare feature can still be broken in a set that passes. If your version is not listed, the checker uses the closest one from the same minor release and says so.</p>
 
+  <h2>Your privacy</h2>
+  <p>The checker downloads the results and compares them in your browser, so your versions and errors are never sent anywhere. Visits are counted with Cloudflare Web Analytics, which sets no cookies and does not follow people around. There are no ads.</p>
+
   <h2>Run it yourself</h2>
   <p>The code, the tests and every result are <a href={source}>public on GitHub</a>. The code is under Apache 2.0 and the results are under CC BY 4.0, so you can use both in your own work. <a href={link('/tools/')}>See the API and tools</a>.</p>
 </Base>

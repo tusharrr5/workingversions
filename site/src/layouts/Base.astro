@@ -20,6 +20,7 @@ const menu = [['Check', '/'], ['Library pairs', '/pairs/'], ['Errors', '/errors/
     <title>{title.length > 48 ? title : `${title} | ${brand.name}`}</title>
     <meta name="description" content={description} />
     {hidden ? <meta name="robots" content="noindex" /> : <link rel="canonical" href={absolute(path)} />}
+    {brand.google && <meta name="google-site-verification" content={brand.google} />}
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content={brand.name} />
     <meta property="og:title" content={title} />
@@ -37,7 +38,6 @@ const menu = [['Check', '/'], ['Library pairs', '/pairs/'], ['Errors', '/errors/
     <link rel="preload" href={archivo} as="font" type="font/woff2" crossorigin />
     <style set:html={`@font-face{font-family:Archivo;src:url(${archivo}) format('woff2');font-weight:100 900;font-stretch:62% 125%;font-display:swap}`}></style>
     {graph['@graph'].length > 0 && <script type="application/ld+json" is:inline set:html={JSON.stringify(graph).replace(/</g, '\\u003c')} />}
-    {brand.analytics && <script defer is:inline src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon={JSON.stringify({ token: brand.analytics })}></script>}
   </head>
   <body data-base={brand.base} data-repo={brand.repo}>
     <a class="skip" href="#main">Skip to content</a>
@@ -62,5 +62,6 @@ const menu = [['Check', '/'], ['Library pairs', '/pairs/'], ['Errors', '/errors/
         setTimeout(() => (button.textContent = 'Copy'), 1600);
       });
     </script>
+    {brand.analytics && <script type="module" is:inline src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon={JSON.stringify({ token: brand.analytics, spa: false })}></script>}
   </body>
 </html>

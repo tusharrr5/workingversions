@@ -24,7 +24,7 @@ export interface Problem {
 interface Library { title: string; about: string }
 interface Listed { version: string; released: string; share: number }
 
-export const brand = read('src/compatlab/brand.json', { name: '', command: '', origin: '', base: '', repo: '', analytics: '' });
+export const brand = read('src/compatlab/brand.json', { name: '', command: '', origin: '', base: '', repo: '', analytics: '', google: '', indexnow: '' });
 const catalog = read('src/compatlab/catalog.json', { libraries: {} as Record<string, Library>, pairs: [] as Pair[], recipes: {} as Record<string, { title: string; packages: string[]; probe: string }> });
 export const libraries = catalog.libraries;
 export const versions = read('data/versions.json', { libraries: {} as Record<string, { downloads: number; versions: Listed[] }> }).libraries;

@@ -93,7 +93,7 @@ async function check(text: string): Promise<HTMLElement[]> {
       el('p', {}, fine.map(({ a, b }) => `${a} with ${b}`).join(', ') + '.')));
   }
   for (const { a, b, asked } of missing.slice(0, 2)) {
-    cards.push(note(`We have not tested ${a} ${asked[0]} with ${b} ${asked[1]}`, el('p', {}, 'Ask for it and the agent will run it and reply on GitHub, usually within ten minutes.'), el('p', {}, el('a', { href: request(a, asked[0], b, asked[1]) }, 'Ask for this test'))));
+    cards.push(note(`We have not tested ${a} ${asked[0]} with ${b} ${asked[1]}`, el('p', {}, 'Ask for it and the agent will run it and reply on GitHub, usually within a few minutes.'), el('p', {}, el('a', { href: request(a, asked[0], b, asked[1]) }, 'Ask for this test'))));
   }
   if (!cards.length) {
     cards.push(pins.length ? note('We need two libraries that we test together', el('p', {}, `We read ${pins.map((p) => `${p.name} ${p.version}`).join(', ')}. Add another library, such as torch or transformers.`), el('p', {}, el('a', { href: `${base}/pairs/` }, 'See every pair we test')))
@@ -112,7 +112,6 @@ if (form) {
     button.disabled = true;
     try { place.replaceChildren(...(await check(box.value))); } catch { place.replaceChildren(note('We could not load the test results', el('p', {}, 'Check your connection and press Check again.'))); }
     button.disabled = false;
-    history.replaceState(null, '', box.value.length < 400 ? `?q=${encodeURIComponent(box.value)}` : location.pathname);
   };
   form.addEventListener('submit', (event) => { event.preventDefault(); void go(); });
   box.addEventListener('keydown', (event) => { if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) void go(); });
