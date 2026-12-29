@@ -5,11 +5,13 @@ from __future__ import annotations
 import json
 import os
 import re
+import ssl
 import urllib.request
 from collections.abc import Callable
 from functools import cache
 from pathlib import Path
 
+import truststore
 from packaging.version import InvalidVersion, Version
 
 BRAND = json.loads((Path(__file__).parent / "brand.json").read_text())
@@ -30,7 +32,9 @@ def fetch(path: str) -> dict:
     """One file of the public API. Only the file name is sent, never the versions being checked."""
     source = os.environ.get(f"{BRAND['command'].upper()}_API", f"{SITE}/api/v1")
     request = urllib.request.Request(f"{source}/{path}", headers={"User-Agent": BRAND["command"]})
-    with urllib.request.urlopen(request, timeout=30) as reply:
+    # Certificates come from the operating system: some Pythons have none, and company networks add their own.
+    certificates = truststore.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    with urllib.request.urlopen(request, timeout=30, context=certificates) as reply:
         return json.load(reply)
 
 

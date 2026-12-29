@@ -2,9 +2,11 @@
 
 import io
 import json
+import urllib.request
 from pathlib import Path
 
 import pytest
+import truststore
 
 from compatlab import check, cli
 
@@ -92,3 +94,18 @@ def test_mcp_tools(api):
             assert fits.structured_content["works_with_pins"] == {"1.40.1": ["httpx<0.28"]}
 
     anyio.run(talk)
+
+
+def test_uses_the_certificates_of_the_operating_system(monkeypatch):
+    # Python from python.org on a Mac brings no certificates, and company networks add their own.
+    used = {}
+
+    def urlopen(request, timeout, context):
+        used["context"] = context
+        return io.BytesIO(b"{}")
+
+    monkeypatch.setattr(urllib.request, "urlopen", urlopen)
+    check.fetch.cache_clear()
+    assert check.fetch("index.json") == {}
+    check.fetch.cache_clear()
+    assert isinstance(used["context"], truststore.SSLContext)

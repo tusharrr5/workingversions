@@ -1075,6 +1075,7 @@ version = "0.1.0"
 source = { editable = "." }
 dependencies = [
     { name = "packaging" },
+    { name = "truststore" },
 ]
 
 [package.optional-dependencies]
@@ -1094,6 +1095,7 @@ dev = [
 requires-dist = [
     { name = "mcp", marker = "extra == 'mcp'", specifier = ">=2.4,<3" },
     { name = "packaging", specifier = ">=23" },
+    { name = "truststore", specifier = ">=0.10" },
 ]
 provides-extras = ["mcp"]
 
