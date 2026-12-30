@@ -27,7 +27,7 @@ from packaging.version import Version
 from .lab import Conflict, Lab, Lock, Untestable, now, signature
 from .releases import Releases
 
-BUDGET = 40
+BUDGET = 80
 
 # Packages that libraries use without asking for them. An error message is not a safe source of names, so only
 # these may be added: a failing library can never make us install something unknown.

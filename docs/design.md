@@ -57,7 +57,7 @@ Five rules keep wrong answers out:
 8. **Blame a pin.** If nothing around the two versions helps, swap one of them for an older release and search again,
    the newer one first. The answer is then which release to stay below.
 
-A search stops after 40 runs. What it has not proven by then is not published.
+A search stops after 80 runs. What it has not proven by then is not published.
 
 The agent is tested in hundreds of random pretend worlds (`tests/test_agent_worlds.py`), where packages break, refuse
 each other and forget to ask for what they need. Every fix and every release it names has to be true in all of them.
