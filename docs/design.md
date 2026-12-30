@@ -70,6 +70,7 @@ The model never decides an answer. It only decides which test runs first, so a b
 | `src/compatlab/lab.py` | Chooses versions, builds environments and runs the programs |
 | `src/compatlab/agent.py` | The repair agent |
 | `src/compatlab/results.py` | Plans each night and publishes results |
+| `src/compatlab/trust.py` | Checks what the test jobs send before it is published |
 | `src/compatlab/check.py`, `mcp_server.py` | What users run |
 | `data/` | The published results |
 | `site/` | The website, built from `data/` |
@@ -85,5 +86,7 @@ The model never decides an answer. It only decides which test runs first, so a b
 ## Security
 
 Test jobs run packages from strangers. They have read-only access, no secrets and a clean environment, and they cannot
-publish. A separate job that never runs those packages checks and commits the results. Requests from issues are read by
-a parser that only accepts library names from the catalog and versions that exist on PyPI.
+publish. A separate job that never runs those packages commits the results. It reads each one like a form filled in by a
+stranger (`src/compatlab/trust.py`): a fix may only name packages from the tested set, lists may only hold exact
+versions, and the fix has to match the set that passed. Requests from issues are read by a parser that only accepts
+library names from the catalog and versions that exist on PyPI.

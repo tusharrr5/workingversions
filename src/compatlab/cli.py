@@ -17,7 +17,7 @@ BRAND = json.loads((HERE / "brand.json").read_text())
 
 def lab_commands(argv: list[str]) -> int:
     """Used by the nightly job. Needs uv."""
-    from . import results
+    from . import results, trust
     from .releases import Releases
 
     parser = argparse.ArgumentParser(prog=f"{BRAND['command']} lab")
@@ -62,11 +62,7 @@ def lab_commands(argv: list[str]) -> int:
         )  # fmt: skip
         print(f"Tested {done} of {len(jobs)} sets")
     elif options.command == "merge":
-        found = [
-            json.loads(line)
-            for file in sorted(options.results.rglob("*.jsonl"))
-            for line in file.read_text().splitlines()
-        ]
+        found = trust.read(catalog, options.results)
         results.merge(catalog, options.data, found, options.run)
         print(f"Published {len(found)} results")
     elif options.command == "request":
