@@ -7,5 +7,6 @@ import { remedy } from '../../lib/match.ts';
   path="/errors/" crumbs={[['Home', '/'], ['Errors', '/errors/']]}>
   <h1>Errors that come from mismatched versions</h1>
   <p class="lead">Each of these happened in our own test runs, and each fix passed in a clean install. Stuck on one that is not listed? <a href={link('/')}>Paste it into the checker</a>.</p>
+  <p>pip says “No matching distribution found”? That comes from your Python version and not from a pair. <a href={link('/errors/no-matching-distribution/')}>See which releases your Python can install</a>.</p>
   {seen.length ? <ul class="rows">{seen.map((p) => <li><a href={link(`/errors/${p.slug}/`)}>{headline(p)}</a><p class="soft">Fix: {remedy(p.fixes[0]?.fix ?? [])}</p><span class="side">{p.sets.length} {p.sets.length === 1 ? 'set' : 'sets'}</span></li>)}</ul> : <p>No failures recorded yet.</p>}
 </Base>

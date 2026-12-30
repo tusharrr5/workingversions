@@ -17,7 +17,7 @@ BRAND = json.loads((HERE / "brand.json").read_text())
 
 def lab_commands(argv: list[str]) -> int:
     """Used by the nightly job. Needs uv."""
-    from . import needs, results, trust
+    from . import needs, pythons, results, trust
     from .releases import Releases
 
     parser = argparse.ArgumentParser(prog=f"{BRAND['command']} lab")
@@ -49,6 +49,7 @@ def lab_commands(argv: list[str]) -> int:
         releases = Releases()
         results.refresh(catalog, options.data, releases)
         print(f"Read what {needs.refresh(catalog, options.data, releases)} new releases ask for", file=sys.stderr)
+        pythons.refresh(catalog, options.data, releases)
     elif options.command == "plan":
         versions = json.loads((options.data / "versions.json").read_text())
         shards = results.plan(
@@ -102,16 +103,25 @@ def installed() -> str:
     return ""
 
 
-def chosen_today(file: str) -> str:
-    """The exact versions an install would pick today. Nothing is built or installed, so no package code runs."""
+def chosen_today(file: str) -> tuple[str, str]:
+    """The exact versions an install would pick today, and for which computer if it is not this one.
+
+    Nothing is built or installed, so no package code runs.
+    """
     if not (uv := shutil.which("uv")):
-        return ""
+        return "", ""
     options = ["--quiet", "--no-header", "--no-annotate", "--only-binary", ":all:"]
-    try:
-        done = subprocess.run([uv, "pip", "compile", *options, file], capture_output=True, text=True, timeout=90)
-    except subprocess.TimeoutExpired:
-        return ""
-    return done.stdout if done.returncode == 0 else ""
+    tests = ["--python-version", "3.12", "--python-platform", "x86_64-manylinux_2_28"]
+    for where, more in (("", []), ("on Linux with Python 3.12", tests)):  # this Python can be too new for the list
+        try:
+            done = subprocess.run(
+                [uv, "pip", "compile", *options, *more, file], capture_output=True, text=True, timeout=90
+            )
+        except subprocess.TimeoutExpired:
+            break
+        if done.returncode == 0:
+            return done.stdout, where
+    return "", ""
 
 
 def decode(raw: bytes) -> str:
@@ -158,21 +168,23 @@ def user_commands(argv: list[str]) -> int:
     try:
         report = getattr(check, options.command)(text, check.fetch)
         loose = report.get("no_exact_version")
-        if loose and options.file not in (None, "-") and (chosen := chosen_today(options.file)):
+        chosen, where = chosen_today(options.file) if loose and options.file not in (None, "-") else ("", "")
+        if chosen:
             report = check.check(chosen, check.fetch)
             versions = report["versions"]
             report["chosen_today"] = {name: versions[name] for name in loose if name in versions}
+            report["chosen_for"] = where
     except (urllib.error.URLError, TimeoutError) as problem:
         print(f"Could not reach {check.SITE}: {getattr(problem, 'reason', problem)}", file=sys.stderr)
         return 3
     if options.json:
         print(json.dumps(report, indent=2))
-    elif options.command == "explain" and not report["errors"] and not report["results"]:
+    elif options.command == "explain" and not (report["errors"] or report["results"] or report["not_found"]):
         print(f"We have not seen this error in our tests. Known errors: {check.SITE}/errors/")
     else:
         print(check.write_out(report))
     bad = any(result["verdict"] in ("breaks", "conflict", "fixable") for result in report["results"])
-    return int(bad and options.command == "check")
+    return int(options.command == "check" and (bad or bool(report["not_found"])))
 
 
 def main(argv: list[str] | None = None) -> int:

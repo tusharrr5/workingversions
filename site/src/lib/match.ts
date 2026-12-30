@@ -28,8 +28,12 @@ export const minor = (version: string) => version.split('+')[0].split('.').slice
 
 const spelled = (name: string) => name.split('-').join('[-_.\\s]?');
 
+// What a package asks for, as error messages write it. It is not a version that somebody has.
+const ASKS = /(?:requires|depends[ \t\r\n]+on|has requirement)[ \t\r\n]+[A-Za-z0-9._-]+(?:\[[A-Za-z0-9,._-]*\])?(?:[ \t]?[<>=!~]{1,3}[ \t]?[0-9][0-9A-Za-z.*+_-]*,?)+/g;
+
 /** Versions from a requirements file, `pip freeze`, `pip list` or a plain sentence. */
-export function readVersions(text: string, known: string[]): Pin[] {
+export function readVersions(pasted: string, known: string[]): Pin[] {
+  const text = pasted.replace(ASKS, ' ');
   const found = new Map<string, string>();
   for (const [, name, version] of text.matchAll(/^name = "([\w.-]+)"\r?\nversion = "([^"]+)"/gm)) found.set(normal(name), version);
   for (const [, name, version] of text.matchAll(/^[^\S\n]*["']?([A-Za-z][\w.-]*)(?:\[[^\]]*\])?\s*===?\s*v?(\d\w*(?:[.+]\w+)*)/gm)) found.set(normal(name), version);
@@ -47,6 +51,93 @@ export function looseNames(text: string, known: string[], pins: Pin[]): string[]
   // [^\S\n] is a space within one line: with \s, a text with thousands of empty lines would freeze the page.
   const entry = (name: string) => new RegExp(`(?:^[^\\S\\n]*(?:-[^\\S\\n]*)?|["'])${spelled(name)}(?:\\[[^\\]]*\\])?[^\\S\\n]*(?:[<>~^!=@;,"']|$)`, 'im');
   return known.filter((name) => !pins.some((pin) => pin.name === name) && entry(name).test(lines));
+}
+
+const [SIGN, NUMBER] = ['(?:==|>=|<=|!=|~=|<|>)', '[0-9][0-9A-Za-z+*]*(?:\\.[0-9A-Za-z*][0-9A-Za-z+*]*)*'];
+const RULE = `${SIGN} ?${NUMBER}(?:, ?${SIGN} ?${NUMBER})*`;
+const NAME = '([A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9])?)(?:\\[[A-Za-z0-9,._ -]*\\])?';
+// What pip and uv print when no file of a package fits the Python or the computer.
+const NOT_FOUND = [
+  `(?:No matching distribution found for|that satisfies the requirement) ["'\`]?${NAME}(${RULE})?`,
+  `(?<![A-Za-z0-9._-])${NAME}(${RULE}) has no (?:usable )?wheels`,
+  `there is no version of ${NAME}(${RULE})?`,
+  `(?<![A-Za-z0-9._-])${NAME}(${RULE}) depends on Python`,
+  `Package ["']${NAME}()["'] requires a different Python`,
+];
+export interface NotFound { name: string; rule: string; listed: string[] | null }
+
+/** Packages that an installer could not find, what was asked for, and the versions that pip could see. */
+export function notFound(text: string): NotFound[] {
+  const flat = text.replace(/[ \t\r\n]+/g, ' ');
+  const found = new Map<string, [string, string]>();
+  for (const pattern of NOT_FOUND) for (const [, name, rule] of flat.matchAll(new RegExp(pattern, 'g'))) {
+    const plain = name.toLowerCase().replace(/[-_.]+/g, '-');
+    if (!found.has(plain)) found.set(plain, [name.replace(/[.-]/g, '\\$&'), rule ?? '']);
+  }
+  return [...found].map(([plain, [name, rule]]) => {
+    // uv names every release that it tried, and after that what somebody asked for.
+    const wanted = new RegExp(`you require ${name}(${RULE})?(?![A-Za-z0-9._\\[-])`).exec(flat);
+    const listed = new RegExp(`that satisfies the requirement ${name}(?:${RULE})? \\(from versions: ([^)]*)\\)`).exec(flat);
+    return { name: plain, rule: (wanted ? wanted[1] ?? '' : rule).replaceAll(' ', ''), listed: listed && listed[1].split(', ').filter((version) => version !== 'none') };
+  });
+}
+
+export const SYSTEMS: Record<string, string> = { linux: 'Linux', 'linux-arm': 'Linux on ARM', windows: 'Windows', mac: 'Macs with an Apple chip', 'mac-intel': 'Macs with an Intel chip' };
+/** The Python versions per system that a release has files for, such as { linux: '3.8-3.10 3.12' }. */
+export type Python = Record<string, string>;
+
+/** The numbers in "3.8-3.10 3.12": 8, 9, 10 and 12. */
+export const minors = (spans = '') => spans.split(' ').filter(Boolean).flatMap((span) => {
+  const ends = span.split('-').map((end) => Number(end.slice(2)));
+  return Array.from({ length: ends[ends.length - 1] - ends[0] + 1 }, (_, i) => ends[0] + i);
+});
+export const inWords = (spans: string) => spans.replaceAll('-', ' to ').replaceAll(/(?<=\d) (?=\d)/g, ' and ');
+
+/** The systems that a release has files for, with one line per range of Python versions. */
+export const pythonLines = (python: Python) => [...new Set(Object.values(python))].map((spans) => {
+  const systems = Object.keys(SYSTEMS).filter((system) => python[system] === spans).map((system) => SYSTEMS[system]);
+  return `Python ${inWords(spans)}: ${systems.length < 2 ? systems[0] : `${systems.slice(0, -1).join(', ')} and ${systems[systems.length - 1]}`}`;
+});
+
+export interface PythonHelp { version: string; python: Python; near: string[]; last: Record<string, string[]>; use: string; yours: string; fits: string[] }
+/** Why an installer finds no file: what PyPI has for this release, and which Python the error text shows. */
+export function pythonHelp(releases: Record<string, Python>, rule: string, listed: string[] | null): PythonHelp {
+  const exact = new RegExp(`^==${NUMBER}$`).test(rule) && !rule.includes('*') ? rule.slice(2) : '';
+  const made = Object.keys(releases).filter((version) => Object.keys(releases[version]).length); // oldest first
+  let version = Object.keys(releases).find((one) => exact && compare(one, exact) === 0) ?? '';
+  // These are final releases only, so nobody can say from them that a pre-release does not exist.
+  if (!version && !/^[0-9.]+$/.test(exact.split('+')[0])) version = (rule ? made.filter((one) => allows(one, rule)) : []).at(-1) ?? made.at(-1) ?? '';
+  const python = releases[version] ?? {};
+  const answer: PythonHelp = { version, python, near: [], last: {}, use: '', yours: '', fits: [] };
+  if (Object.keys(python).length) {
+    for (const system of Object.keys(SYSTEMS)) {
+      const has = made.filter((one) => system in releases[one]).at(-1);
+      if (!(system in python) && has) answer.last[system] = [has, releases[has][system]];
+    }
+    const every = Object.values(python).map(minors);
+    const shared = every[0].filter((minor) => every.every((one) => one.includes(minor)));
+    // The Python of our own tests if it fits, or else the closest one.
+    answer.use = `3.${(shared.length ? shared : every[0]).sort((x, y) => Math.abs(x - 12) - Math.abs(y - 12) || x - y)[0]}`;
+  } else {
+    const [older, newer] = [made.filter((one) => compare(one, exact) < 0), made.filter((one) => compare(one, exact) > 0)];
+    answer.near = [...older.slice(-1), ...newer.slice(0, 1)];
+  }
+  const seen = (listed ?? []).filter((one) => Object.keys(releases[one] ?? {}).length);
+  if (seen.length) {
+    answer.fits = [seen[0], seen[seen.length - 1]];
+    const past = made.filter((one) => compare(one, seen[seen.length - 1]) <= 0);
+    // Every Python sees its own list of releases, so the list in the error text shows which Python it was.
+    const all = new Set(made.flatMap((one) => Object.values(releases[one]).flatMap(minors)));
+    const same = [...all].filter((minor) => Object.keys(SYSTEMS).some((system) => past.filter((one) => minors(releases[one][system]).includes(minor)).join() === seen.join()));
+    answer.yours = same.length === 1 ? `3.${same[0]}` : '';
+  }
+  return answer;
+}
+
+/** PyTorch keeps builds such as 2.4.1+cu121 on its own server and not on PyPI. */
+export function ownIndex(library: string, rule: string): string {
+  const build = /\+(cpu|xpu|cu[0-9]+|rocm[0-9.]+)$/.exec(rule);
+  return build && ['torch', 'torchvision', 'torchaudio'].includes(library) ? `https://download.pytorch.org/whl/${build[1]}` : '';
 }
 
 /** The tested versions that can answer for this one: first the same, then others from its minor release. */

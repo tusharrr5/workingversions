@@ -17,7 +17,7 @@ Check a requirements file, a lock file, or whatever is installed in the current 
 uvx --from git+https://github.com/tusharrr5/workingversions workingversions check requirements.txt
 ```
 
-Find the fix for an error:
+Find the fix for an error, also for "No matching distribution found":
 
 ```bash
 python app.py 2>&1 | uvx --from git+https://github.com/tusharrr5/workingversions workingversions explain -

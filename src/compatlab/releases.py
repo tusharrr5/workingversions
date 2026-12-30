@@ -49,15 +49,25 @@ class Releases:
 
     def __init__(self, read=lambda name: json.loads(fetch(f"https://pypi.org/pypi/{name}/json"))):
         self._read = read
+        self._files: dict[str, dict[str, list[dict]]] = {}
         self._known: dict[str, list[Release]] = {}
         self._guard = threading.Lock()
 
     def of(self, name: str) -> list[Release]:
         name = canonicalize_name(name)
+        files = self.files(name)
         with self._guard:
             if name not in self._known:
-                self._known[name] = _installable(self._read(name)["releases"])
+                self._known[name] = _installable(files)
             return self._known[name]
+
+    def files(self, name: str) -> dict[str, list[dict]]:
+        """Everything that was uploaded, by version."""
+        name = canonicalize_name(name)
+        with self._guard:
+            if name not in self._files:
+                self._files[name] = self._read(name)["releases"]
+            return self._files[name]
 
     def uploaded(self, name: str, version: str) -> str:
         wanted = Version(version.split("+")[0])

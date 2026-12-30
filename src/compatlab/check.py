@@ -29,6 +29,24 @@ LINE = re.compile(
     r"""^[^\S\n]*["']?([A-Za-z][A-Za-z0-9_.-]*)(?:\[[^\]]*\])?\s*===?\s*v?([0-9][A-Za-z0-9_]*(?:[.+][A-Za-z0-9_]+)*)""",
     re.M,
 )
+# What a package asks for, as error messages write it. It is not a version that somebody has.
+ASKS = re.compile(
+    r"(?:requires|depends[ \t\r\n]+on|has requirement)[ \t\r\n]+[A-Za-z0-9._-]+(?:\[[A-Za-z0-9,._-]*\])?"
+    r"(?:[ \t]?[<>=!~]{1,3}[ \t]?[0-9][0-9A-Za-z.*+_-]*,?)+"
+)
+SIGN, NUMBER = r"(?:==|>=|<=|!=|~=|<|>)", r"[0-9][0-9A-Za-z+*]*(?:\.[0-9A-Za-z*][0-9A-Za-z+*]*)*"
+RULE = f"{SIGN} ?{NUMBER}(?:, ?{SIGN} ?{NUMBER})*"
+NAME = r"([A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9])?)(?:\[[A-Za-z0-9,._ -]*\])?"
+# What pip and uv print when no file of a package fits the Python or the computer.
+NOT_FOUND = [
+    rf"(?:No matching distribution found for|that satisfies the requirement) [\"'`]?{NAME}({RULE})?",
+    rf"(?<![A-Za-z0-9._-]){NAME}({RULE}) has no (?:usable )?wheels",
+    rf"there is no version of {NAME}({RULE})?",
+    rf"(?<![A-Za-z0-9._-]){NAME}({RULE}) depends on Python",
+    rf"Package [\"']{NAME}()[\"'] requires a different Python",
+]
+SYSTEMS = {"linux": "Linux", "linux-arm": "Linux on ARM", "windows": "Windows",
+           "mac": "Macs with an Apple chip", "mac-intel": "Macs with an Intel chip"}  # fmt: skip
 COMPARE = {">=": operator.ge, "<=": operator.le, "<": operator.lt, ">": operator.gt, "!=": operator.ne}
 LOCKED = re.compile(r'^name = "([A-Za-z0-9_.-]+)"\r?\nversion = "([^"]+)"', re.M)
 
@@ -64,6 +82,7 @@ def _minor(text: str) -> str:
 
 def read_versions(text: str, known: list[str]) -> dict[str, str]:
     """Versions from a requirements file, a lock file, `pip freeze`, `pip list` or a plain sentence."""
+    text = ASKS.sub(" ", text)
     found = {normal(name): version for name, version in [*LOCKED.findall(text), *LINE.findall(text)]}
     for name in [*known, *NICKNAMES]:
         near = re.search(
@@ -87,6 +106,84 @@ def loose_names(text: str, known: list[str], pins: dict[str, str]) -> list[str]:
     lines = re.sub(r"(^|\s)#.*", r"\1", text)
     entry = r"""(?:^[^\S\n]*(?:-[^\S\n]*)?|["'])%s(?:\[[^\]]*\])?[^\S\n]*(?:[<>~^!=@;,"']|$)"""
     return [n for n in known if n not in pins and re.search(entry % _spelled(n), lines, re.M | re.I)]
+
+
+def not_found(text: str) -> list[dict]:
+    """Packages that an installer could not find, what was asked for, and the versions that pip could see."""
+    flat, found = re.sub(r"[ \t\r\n]+", " ", text), {}
+    for pattern in NOT_FOUND:
+        for name, rule in re.findall(pattern, flat):
+            found.setdefault(re.sub(r"[-_.]+", "-", name.lower()), (re.escape(name), rule))
+    answers = []
+    for plain, (name, rule) in found.items():
+        # uv names every release that it tried, and after that what somebody asked for.
+        wanted = re.search(rf"you require {name}({RULE})?(?![A-Za-z0-9._\[-])", flat)
+        listed = re.search(rf"that satisfies the requirement {name}(?:{RULE})? \(from versions: ([^)]*)\)", flat)
+        versions = listed and [version for version in listed[1].split(", ") if version != "none"]
+        rule = ((wanted[1] or "") if wanted else rule).replace(" ", "")
+        answers.append({"name": plain, "rule": rule, "listed": versions})
+    return answers
+
+
+def _minors(spans: str) -> set[int]:
+    """The numbers in "3.8-3.10 3.12": 8, 9, 10 and 12."""
+    ends = [span.split("-") for span in spans.split()]
+    return {minor for end in ends for minor in range(int(end[0][2:]), int(end[-1][2:]) + 1)}
+
+
+def in_words(spans: str) -> str:
+    return " and ".join(span.replace("-", " to ") for span in spans.split())
+
+
+def python_lines(python: dict[str, str]) -> list[str]:
+    """The systems that a release has files for, with one line per range of Python versions."""
+    lines = []
+    for spans in dict.fromkeys(python.values()):
+        systems = [SYSTEMS[system] for system in SYSTEMS if python.get(system) == spans]
+        lines.append(
+            f"Python {in_words(spans)}: {' and '.join([', '.join(systems[:-1]), systems[-1]][len(systems) < 2 :])}"
+        )
+    return lines
+
+
+def python_help(releases: dict, rule: str, listed: list[str] | None) -> dict:
+    """Why an installer finds no file: what PyPI has for this release, and which Python the error text shows."""
+    exact = rule[2:] if re.fullmatch(f"=={NUMBER}", rule) and "*" not in rule else ""
+    made = [version for version, systems in releases.items() if systems]  # oldest first
+    version = next((one for one in releases if exact and _version(one) == _version(exact)), "")
+    # These are final releases only, so nobody can say from them that a pre-release does not exist.
+    if not version and not re.fullmatch(r"[0-9.]+", exact.split("+")[0]):
+        version = ([one for one in made if rule and allows(one, rule)] or made or [""])[-1]
+    python = releases.get(version, {})
+    answer = {"version": version, "python": python, "near": [], "last": {}, "use": "", "yours": "", "fits": []}
+    if python:
+        for system in (system for system in SYSTEMS if system not in python):
+            if has := [one for one in made if system in releases[one]]:
+                answer["last"][system] = [has[-1], releases[has[-1]][system]]
+        every = [_minors(spans) for spans in python.values()]
+        # The Python of our own tests if it fits, or else the closest one.
+        shared = set.intersection(*every) or every[0]
+        answer["use"] = f"3.{min(shared, key=lambda minor: (abs(minor - 12), minor))}"
+    else:
+        older = [one for one in made if _version(one) < _version(exact)]
+        newer = [one for one in made if _version(one) > _version(exact)]
+        answer["near"] = [*older[-1:], *newer[:1]]
+    if seen := [one for one in listed or [] if releases.get(one)]:
+        answer["fits"] = [seen[0], seen[-1]]
+        past = [one for one in made if _version(one) <= _version(seen[-1])]
+        minors = {minor for one in made for spans in releases[one].values() for minor in _minors(spans)}
+        # Every Python sees its own list of releases, so the list in the error text shows which Python it was.
+        same = [minor for minor in minors for system in SYSTEMS
+                if [one for one in past if minor in _minors(releases[one].get(system, ""))] == seen]  # fmt: skip
+        answer["yours"] = f"3.{same[0]}" if len(set(same)) == 1 else ""
+    return answer
+
+
+def own_index(library: str, rule: str) -> str:
+    """PyTorch keeps builds such as 2.4.1+cu121 on its own server and not on PyPI."""
+    build = re.search(r"\+(cpu|xpu|cu[0-9]+|rocm[0-9.]+)$", rule)
+    known = build and library in ("torch", "torchvision", "torchaudio")
+    return f"https://download.pytorch.org/whl/{build[1]}" if known else ""
 
 
 def closest(version: str, tested: list[str]) -> list[str]:
@@ -227,9 +324,23 @@ def find_errors(text: str, errors: list[dict]) -> list[dict]:
     return [error for _, error in sorted(found, key=lambda item: -item[0])[:3]]
 
 
+def _absent(one: dict, libraries: dict, get: Fetch) -> dict:
+    """Everything that helps with one package that an installer could not find."""
+    library = NICKNAMES.get(one["name"], one["name"])
+    about = {"library": library, "asked": one["name"] + one["rule"], "url": f"{SITE}/errors/no-matching-distribution/"}
+    if library != one["name"]:
+        about["written"] = one["name"]
+    if library in libraries:
+        releases = get(f"pythons/{library}.json")["releases"]
+        about |= python_help(releases, one["rule"], one["listed"])
+        about |= {"index": own_index(library, one["rule"]), "url": f"{SITE}/libraries/{library}/#python"}
+    return about
+
+
 def check(text: str, get: Fetch = fetch) -> dict:
     """What we know about the versions in this text."""
     index = get("index.json")
+    absent = [_absent(one, index["libraries"], get) for one in not_found(text)]
     pins = read_versions(text, list(index["libraries"]))
     results, missing = [], []
     for pair in index["pairs"]:
@@ -255,7 +366,7 @@ def check(text: str, get: Fetch = fetch) -> dict:
                         "url": f"{SITE}/pairs/{a}-{b}/#{va}+{vb}"})  # fmt: skip
     results.sort(key=lambda result: ORDER.index(result["verdict"]))
     loose = loose_names(text, list(index["libraries"]), pins)
-    return {"versions": pins, "results": results, "not_tested": missing, "no_exact_version": loose,
+    return {"versions": pins, "not_found": absent, "results": results, "not_tested": missing, "no_exact_version": loose,
             "updated": index.get("updated", "")}  # fmt: skip
 
 
@@ -274,9 +385,35 @@ def explain(text: str, get: Fetch = fetch) -> dict:
     return {"errors": find_errors(text, get("errors.json")["errors"]), **report}
 
 
+def no_file(one: dict) -> list[str]:
+    """What to say about a package that an installer could not find."""
+    library, version, asked = one["library"], one.get("version"), one["asked"]
+    gone = version == "" and "==" in asked
+    says = "there is no such release on PyPI" if gone else "nothing fits this Python or this computer"
+    lines = [f"NO FILE {asked}: {says}"]
+    if one.get("written"):
+        lines.append(f"the package is called {library}, not {one['written']}")
+    if one.get("index"):
+        lines.append(f"PyPI has no such builds. PyTorch keeps them on its own server: --extra-index-url {one['index']}")
+    if python := one.get("python"):
+        lines += [f"{library} {version} has files for:", *(f"    {line}" for line in python_lines(python))]
+        for system, (last, spans) in one["last"].items():
+            lines.append(f"    {SYSTEMS[system]}: the last one was {library} {last} (Python {in_words(spans)})")
+        if one["fits"]:
+            first, newest = one["fits"]
+            shows = f"your error shows Python {one['yours']}, which" if one["yours"] else "your Python"
+            lines.append(f"{shows} can take {library} {first}{f' to {newest}' if newest != first else ''}")
+        lines.append(f"to get {library} {version}: uv venv --python {one['use']}")
+    elif version:
+        lines.append(f"{library} {version} has no ready-made files, only its source code")
+    if one.get("near"):
+        lines.append(f"the closest: {' and '.join(one['near'])}")
+    return [lines[0], *(f"        {line}" for line in [*lines[1:], one["url"]])]
+
+
 def write_out(report: dict) -> str:
     """The report as plain text for a terminal."""
-    lines = []
+    lines = [line for one in report.get("not_found", []) for line in no_file(one)]
     for error in report.get("errors", []):
         lines.append(f"{'Known error' if error['exact'] else 'Looks like'}: {error['message']}")
         if error.get("started_with"):
@@ -331,7 +468,8 @@ def write_out(report: dict) -> str:
         lines.append(f"        {told}: {where}")
     if chosen := report.get("chosen_today"):
         picked = ", ".join(f"{name} {version}" for name, version in chosen.items())
-        lines.append(f"        your list has no exact version for these, and uv picks them today: {picked}")
+        where = f" {report['chosen_for']}" if report.get("chosen_for") else ""
+        lines.append(f"        your list has no exact version for these, and uv picks them today{where}: {picked}")
     if loose := report.get("no_exact_version"):
         lines.append(f"?       {', '.join(loose)}: no exact version in this list, so not checked")
         lines.append("        check a lock file or the output of pip freeze to see what you really get")

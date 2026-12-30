@@ -65,6 +65,7 @@ def api(monkeypatch):
     files = {name: {"cells": found} for name, found in cells.items()}
     files["pairs/transformers--torch.json"]["needs"] = {"transformers": {"4.44.1": "<2", "4.44.2": ">=2"}, "torch": {}}
     files |= {"index.json": CASES["index"], "errors.json": {"errors": CASES["known"]}}
+    files["pythons/torch.json"] = {"releases": PYTHONS}
     monkeypatch.setattr(check, "fetch", files.__getitem__)
 
 
@@ -99,6 +100,31 @@ def test_neighbours_of_an_untested_set(about, cells, a, b, expected):
 @pytest.mark.parametrize(("version", "rule", "expected"), CASES["allows"])
 def test_reads_the_rules_of_a_package(version, rule, expected):
     assert check.allows(version, rule) is expected
+
+
+@pytest.mark.parametrize(("text", "expected"), CASES["not_found"])
+def test_reads_what_an_installer_could_not_find(text, expected):
+    assert check.not_found(text) == expected
+
+
+@pytest.mark.parametrize(("about", "releases", "rule", "listed", "expected"), CASES["python_help"])
+def test_explains_which_python_fits(about, releases, rule, listed, expected):
+    assert check.python_help(releases, rule, listed) == expected, about
+
+
+@pytest.mark.parametrize(("python", "expected"), CASES["python_lines"])
+def test_lists_the_systems_of_a_release(python, expected):
+    assert check.python_lines(python) == expected
+
+
+@pytest.mark.parametrize(("library", "rule", "expected"), CASES["own_index"])
+def test_knows_where_the_builds_of_pytorch_are(library, rule, expected):
+    assert check.own_index(library, rule) == expected
+
+
+@pytest.mark.parametrize(("spans", "expected"), CASES["spans"])
+def test_writes_python_versions_in_words(spans, expected):
+    assert check.in_words(spans) == expected
 
 
 @pytest.mark.parametrize(("about", "cells", "needs", "asked", "expected"), CASES["lookup"])
@@ -150,11 +176,14 @@ def test_tells_what_the_neighbours_say(verdict, fix, first, second):
 def test_a_list_with_ranges_is_checked_with_what_uv_picks_today(api, monkeypatch, capsys, tmp_path):
     file = tmp_path / "requirements.txt"
     file.write_text("transformers>=4.44\ntorch\n")
-    monkeypatch.setattr(cli, "chosen_today", lambda file: "transformers==4.44.2\ntorch==2.4.1\nnumpy==2.6.0\n")
+    chosen = "transformers==4.44.2\ntorch==2.4.1\nnumpy==2.6.0\n"
+    monkeypatch.setattr(cli, "chosen_today", lambda file: (chosen, ""))
     code, out = run(monkeypatch, capsys, ["check", str(file)])
     assert code == 0 and out.startswith("ok      transformers 4.44.2 with torch 2.4.1\n")
     assert "uv picks them today: transformers 4.44.2, torch 2.4.1" in out and "not checked" not in out
-    monkeypatch.setattr(cli, "chosen_today", lambda file: "")
+    monkeypatch.setattr(cli, "chosen_today", lambda file: (chosen, "on Linux with Python 3.12"))
+    assert "uv picks them today on Linux with Python 3.12: transf" in run(monkeypatch, capsys, ["check", str(file)])[1]
+    monkeypatch.setattr(cli, "chosen_today", lambda file: ("", ""))
     assert "transformers, torch: no exact version" in run(monkeypatch, capsys, ["check", str(file)])[1]
 
 
@@ -164,12 +193,12 @@ def test_uv_never_builds_a_package_for_a_check(monkeypatch):
     monkeypatch.setattr(
         cli.subprocess, "run", lambda command, **_: asked.append(command) or SimpleNamespace(returncode=1)
     )
-    assert cli.chosen_today("requirements.txt") == ""
-    assert asked[0][:3] == ["/bin/uv", "pip", "compile"] and asked[0][-3:] == [
-        "--only-binary",
-        ":all:",
-        "requirements.txt",
-    ]
+    assert cli.chosen_today("requirements.txt") == ("", "")
+    # First for this computer, and then for the one that we test on: a new Python has no files for an old release.
+    assert len(asked) == 2 and "3.12" not in asked[0] and "3.12" in asked[1]
+    for command in asked:
+        assert command[:3] == ["/bin/uv", "pip", "compile"] and command[-1] == "requirements.txt"
+        assert command[command.index("--only-binary") + 1] == ":all:"
 
 
 def test_a_long_empty_text_is_read_quickly():
@@ -197,6 +226,33 @@ def test_explain(api, monkeypatch, capsys):
     code, out = run(monkeypatch, capsys, ["explain", "-"], CASES["errors"][0][0])
     assert code == 0 and "Fix: pin httpx<0.28" in out
     assert "not seen this error" in run(monkeypatch, capsys, ["explain", "-"], "KeyError: 3")[1]
+
+
+PYTHONS = {
+    "1.13.1": {"linux": "3.8-3.11", "mac-intel": "3.8-3.11"}, "2.4.1": {"linux": "3.8-3.12"}, "2.6.0": {"linux": "3.9-3.13"},
+}  # fmt: skip
+
+
+@pytest.mark.parametrize(
+    ("asked", "listed", "says"),
+    [
+        ("torch==2.4.1", "2.6.0", [
+            "NO FILE torch==2.4.1: nothing fits this Python or this computer", "torch 2.4.1 has files for:",
+            "Python 3.8 to 3.12: Linux", "Macs with an Intel chip: the last one was torch 1.13.1 (Python 3.8 to 3.11)",
+            "your error shows Python 3.13, which can take torch 2.6.0", "to get torch 2.4.1: uv venv --python 3.12"]),
+        ("torch==2.5.0", "2.6.0", ["NO FILE torch==2.5.0: there is no such release on PyPI", "the closest: 2.4.1 and 2.6.0"]),
+        ("torch==2.4.1+cu121", "2.6.0", ["PyTorch keeps them on its own server: --extra-index-url https://download.pytorch.org/whl/cu121"]),
+        ("pytorch", "none", ["NO FILE pytorch: ", "the package is called torch, not pytorch", "torch 2.6.0 has files for:"]),
+        ("some-package==1.0", "none", ["NO FILE some-package==1.0", "errors/no-matching-distribution/"]),
+    ],
+)  # fmt: skip
+def test_says_why_an_installer_finds_nothing(monkeypatch, capsys, api, asked, listed, says):
+    text = (f"ERROR: Could not find a version that satisfies the requirement {asked} (from versions: {listed})\n"
+            f"ERROR: No matching distribution found for {asked}\n")  # fmt: skip
+    for command in ("explain", "check"):
+        code, out = run(monkeypatch, capsys, [command, "-"], text)
+        assert code == int(command == "check") and all(line in out for line in says), out
+        assert "not seen this error" not in out and "No tested pair" not in out
 
 
 def test_mcp_tools(api):

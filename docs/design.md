@@ -66,6 +66,10 @@ Every release says in its own metadata which versions of other packages it accep
 all releases of all libraries, once per release, and the checker uses it before anything else: a set that a package
 itself forbids is "Will not install", and a test that stopped at the rule of one release says nothing about another.
 
+A release also has files only for some Python versions and systems. `pythons.py` reads the names of those files from
+PyPI for every release, so that "No matching distribution found" gets an answer too: which Python to use, or which
+release this Python can take. The versions that pip lists in its message often show which Python it ran on.
+
 For a version that lies between two tested ones, the checker says what the sets on all sides do, and only when they
 agree. How often such a guess is right is measured on every build, by hiding each tested version once, and shown on the
 website.
@@ -83,6 +87,7 @@ The model never decides an answer. It only decides which test runs first, so a b
 | `src/compatlab/results.py` | Plans each night and publishes results |
 | `src/compatlab/trust.py` | Checks what the test jobs send before it is published |
 | `src/compatlab/needs.py` | What each release asks for from the other library of a pair |
+| `src/compatlab/pythons.py` | Which Python versions and systems each release has files for |
 | `src/compatlab/check.py`, `mcp_server.py` | What users run |
 | `data/` | The published results |
 | `site/` | The website, built from `data/` |

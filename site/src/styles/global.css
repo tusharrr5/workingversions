@@ -131,6 +131,7 @@ summary { cursor: pointer; font-weight: 640; padding: 0.3rem 0; }
   .table.stack thead { display: none; }
   .table.stack td, .table.stack th { display: block; border: 0; padding: 0.1rem 0; }
   .table.stack tr { display: block; padding: 0.7rem 0; border-bottom: 1px solid var(--line); }
+  .table.stack .hush { position: static; width: auto; height: auto; clip-path: none; white-space: normal; }
   .cell { height: 2.1rem; width: 2.1rem; }
 }
 @media (prefers-reduced-motion: no-preference) {

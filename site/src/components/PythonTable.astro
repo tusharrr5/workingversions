@@ -1,0 +1,11 @@
+---
+import { byPython, title } from '../lib/data.ts';
+interface Props { library: string }
+const { library } = Astro.props;
+const { columns, rows } = byPython(library);
+const wide = columns.length > 1;
+---
+<table class="table stack">
+  <thead><tr><th scope="col">Your Python</th>{columns.map((column) => <th scope="col">{wide ? column : `${title(library)} releases`}</th>)}</tr></thead>
+  <tbody>{rows.map(({ python, cells }) => <tr><th scope="row"><span class="hush">Python </span>{python}</th>{cells.map((cell, i) => <td class={cell ? undefined : 'soft'}>{wide && <span class="hush">{columns[i]}: </span>}{cell || 'none'}</td>)}</tr>)}</tbody>
+</table>

@@ -33,6 +33,8 @@ def explain_error(error: str) -> dict[str, Any]:
     """Find the cause and a proven fix for a Python error that comes from mismatched AI library versions.
 
     error: the error message or the full traceback. Installed versions can be added on extra lines.
+    When pip or uv finds "no matching distribution", "not_found" says which Python versions and systems a release has
+    files for.
     """
     return check.explain(error, check.fetch)
 

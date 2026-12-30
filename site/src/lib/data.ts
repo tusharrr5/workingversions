@@ -1,7 +1,7 @@
 /** Everything the pages show, read from the test results at build time. */
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { compare, minor, type Needs, type Verdict } from './match.ts';
+import { compare, minor, minors, pythonLines, SYSTEMS, type Needs, type Python, type Verdict } from './match.ts';
 
 const root = join(process.cwd(), '..');
 function read<T>(path: string, fallback: T): T {
@@ -42,6 +42,42 @@ export function asks(name: string, library: string) {
     else rows.unshift({ from: version, to: version, rule });
   }
   return rows.some((row) => row.rule) ? rows : [];
+}
+/** Every final release of a library, oldest first, with the Python versions per system that it has files for. */
+export const pythonsOf = (library: string) => read(`data/pythons/${library}.json`, { releases: {} as Record<string, Python> }).releases;
+/** Which releases each Python can install. Systems with the same answers share a column. */
+export function byPython(library: string) {
+  const releases = Object.entries(pythonsOf(library)).filter(([, python]) => Object.keys(python).length);
+  const all = [...new Set(releases.flatMap(([, python]) => Object.values(python).flatMap(minors)))].sort((x, y) => y - x);
+  const cell = (system: string, wanted: number) => {
+    const runs: string[][] = [];
+    let open = false;
+    for (const [version, python] of releases) {
+      const fits = minors(python[system]).includes(wanted);
+      if (fits && open) runs[runs.length - 1].push(version);
+      else if (fits) runs.push([version]);
+      open = fits;
+    }
+    const newest = releases[releases.length - 1][0];
+    return runs.map((run) => (run[run.length - 1] === newest ? (run.length > 1 ? `${run[0]} or newer` : newest) : run.length > 1 ? `${run[0]} to ${run[run.length - 1]}` : run[0])).join(', ');
+  };
+  const columns = new Map<string, { names: string[]; cells: string[] }>();
+  for (const system of Object.keys(SYSTEMS)) {
+    const cells = all.map((wanted) => cell(system, wanted));
+    const same = columns.get(cells.join('|'));
+    if (same) same.names.push(SYSTEMS[system]); else columns.set(cells.join('|'), { names: [SYSTEMS[system]], cells });
+  }
+  const found = [...columns.values()];
+  return { columns: found.map(({ names }) => (names.length < 2 ? names[0] : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`)), rows: all.map((wanted, i) => ({ python: `3.${wanted}`, cells: found.map(({ cells }) => cells[i]) })) };
+}
+/** Releases with the same files in one row, newest first. */
+export function pythonRows(library: string) {
+  const rows: { from: string; to: string; lines: string[] }[] = [];
+  for (const [version, python] of Object.entries(pythonsOf(library))) {
+    const lines = new Set(Object.values(python)).size === 1 && Object.keys(python).length === Object.keys(SYSTEMS).length ? [pythonLines(python)[0].split(':')[0]] : pythonLines(python);
+    if (rows[0]?.lines.join() === lines.join()) rows[0].to = version; else rows.unshift({ from: version, to: version, lines });
+  }
+  return rows;
 }
 export const locksOf = (name: string) => read(`data/locks/${name}.json`, { locks: {} as Record<string, string[]> }).locks;
 

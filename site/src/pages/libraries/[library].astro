@@ -1,6 +1,7 @@
 ---
 import Base from '../../layouts/Base.astro';
-import { axes, breakages, day, good, libraries, link, number, pairs, ranges, title, versions } from '../../lib/data.ts';
+import PythonTable from '../../components/PythonTable.astro';
+import { axes, breakages, day, good, libraries, link, number, pairs, pythonRows, ranges, title, versions } from '../../lib/data.ts';
 import { compare } from '../../lib/match.ts';
 import { cut, list } from '../../lib/words.ts';
 
@@ -20,6 +21,7 @@ const fits = (pair: (typeof pairs)[number], version: string) => {
 const broke = breakages.filter((b) => b.package === library);
 const path = `/libraries/${library}/`;
 const partners = mine.map(partner);
+const pythons = pythonRows(library);
 ---
 <Base title={`${library} compatibility: versions that work`} path={path} description={cut(`Every popular ${library} version and the versions of ${list(partners.slice(0, 4))} it works with, from real installs on Linux with Python 3.12.`, 158)}
   crumbs={[['Home', '/'], ['Library pairs', '/pairs/'], [title(library), path]]}>
@@ -29,6 +31,17 @@ const partners = mine.map(partner);
     <thead><tr><th scope="col">{library}</th><th scope="col">Released</th>{mine.map((pair) => <th scope="col"><a href={link(`/pairs/${pair.slug}/`)}>{partner(pair)}</a></th>)}</tr></thead>
     <tbody>{all.map((version) => <tr><th scope="row">{version}</th><td class="soft" style="white-space:nowrap">{listed.get(version) && day(listed.get(version)!.released)}</td>{mine.map((pair) => <td>{fits(pair, version)}</td>)}</tr>)}</tbody>
   </table></div>
+  {pythons.length > 0 && <section>
+    <h2 id="python">Which {title(library)} each Python version can install</h2>
+    <p>pip and uv only find a release if it has a file for your Python and your computer. These are the files on PyPI. If yours is missing, you get <a href={link('/errors/no-matching-distribution/')}>“No matching distribution found”</a>.</p>
+    <PythonTable library={library} />
+    <details><summary>Every {title(library)} release and its Python versions</summary>
+      <table class="table stack">
+        <thead><tr><th scope="col">{library}</th><th scope="col">Has files for</th></tr></thead>
+        <tbody>{pythons.map(({ from, to, lines }) => <tr><th scope="row"><span class="hush">{library} </span>{from === to ? from : `${from} to ${to}`}</th><td>{lines.length ? lines.map((line) => <>{line}<br /></>) : <span class="soft">No ready-made files for Python 3.8 or newer</span>}</td></tr>)}</tbody>
+      </table>
+    </details>
+  </section>}
   {broke.length > 0 && <section>
     <h2>{title(library)} releases that broke something</h2>
     <ul class="rows">{broke.map((b) => <li><a href={`${link('/broken/')}#${b.package}-${b.version}`}>{b.package} {b.version}</a><p class="soft">Last good version: {b.last_good}. Broke {b.sets} tested {b.sets === 1 ? 'set' : 'sets'}.</p><span class="side">{day(b.released)}</span></li>)}</ul>

@@ -15,6 +15,7 @@ export function GET() {
     `- [Index](${absolute('/api/v1/index.json')}): tested versions per library and the list of pairs`,
     `- Results for one pair: ${absolute('/api/v1/pairs/{a}--{b}.json')}, where cells are keyed "{version of a}|{version of b}"`,
     `- [Errors](${absolute('/api/v1/errors.json')}): known errors, causes and proven fixes`,
+    `- Python versions of every release: ${absolute('/api/v1/pythons/{library}.json')}, per system, read from the files on PyPI`,
     `- [Working sets](${absolute('/api/v1/recipes.json')}): sets that pass today, with exact versions`,
     '',
     '## Library pairs',
@@ -27,6 +28,7 @@ export function GET() {
     '',
     '## Errors with a tested fix',
     '',
+    `- [No matching distribution found for torch](${absolute('/errors/no-matching-distribution/')}): which releases each Python version can install, on Linux, Windows and Mac`,
     ...seen.map((p) => `- [${headline(p)}](${absolute(`/errors/${p.slug}/`)}): ${remedy(p.fixes[0]?.fix ?? [])}`),
     '',
   ];

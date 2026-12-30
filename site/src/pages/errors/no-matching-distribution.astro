@@ -1,0 +1,49 @@
+---
+import Base from '../../layouts/Base.astro';
+import Command from '../../components/Command.astro';
+import PythonTable from '../../components/PythonTable.astro';
+import { absolute, brand, latestDay, libraries, link, pairs, title } from '../../lib/data.ts';
+
+const path = '/errors/no-matching-distribution/';
+const name = 'No matching distribution found for torch';
+const description = 'pip finds no torch for your Python? See which PyTorch releases every Python version can install on Linux, Windows and Mac, and how to fix the error.';
+const others = Object.keys(libraries).filter((library) => library !== 'torch' && pairs.some((pair) => pair.a === library || pair.b === library));
+const look = `python -c "import platform, struct; print(platform.python_version(), platform.system(), platform.machine(), struct.calcsize('P') * 8, 'bit')"`;
+const schema = [{ '@type': 'TechArticle', headline: name, description, url: absolute(path), dateModified: latestDay, author: { '@type': 'Organization', name: brand.name, url: absolute('/') } }];
+---
+<Base title={`${name}: how to fix it`} description={description} path={path} schema={schema} crumbs={[['Home', '/'], ['Errors', '/errors/'], [name, path]]}>
+  <h1 class="long">ERROR: {name}</h1>
+  <p class="lead">The package is fine. pip says this when none of its files fit your Python version or your computer. Most of the time your Python is too new or too old for the release you asked for.</p>
+
+  <section>
+    <h2>Which torch your Python can install</h2>
+    <p>First see what you have:</p>
+    <Command text={look} />
+    <p>Then find your row. These are the files on PyPI, and we read them again every night.</p>
+    <PythonTable library="torch" />
+  </section>
+
+  <section>
+    <h2>Keep the torch version and change Python</h2>
+    <p>uv downloads the Python you name and leaves the one on your computer alone. This makes a folder called .venv with Python 3.12 and installs into it:</p>
+    <Command text="pip install uv" />
+    <Command text="uv venv --python 3.12" />
+    <Command text="uv pip install torch" />
+  </section>
+
+  <section>
+    <h2>If your Python is in the table</h2>
+    <p>Does your version end in something like +cu121? PyPI has no such builds. PyTorch keeps them on its own server:</p>
+    <Command text="pip install torch==2.4.1+cu121 --extra-index-url https://download.pytorch.org/whl/cu121" />
+    <p>Is your pip old? Then it cannot read the names of newer files:</p>
+    <Command text="python -m pip install --upgrade pip" />
+    <p>Does the first command end in 32 bit? PyTorch has no files for that, so install the 64-bit Python.</p>
+    <p>Does pip say “from versions: none” for every package? Then it cannot reach PyPI, which happens behind a company proxy.</p>
+    <p>You can also <a href={link('/')}>paste the whole error into the checker</a>. pip lists the versions it could see, and that list often shows which Python it ran on.</p>
+  </section>
+
+  <section>
+    <h2>The same table for other libraries</h2>
+    <p>{others.map((library, i) => <>{i > 0 && ', '}<a href={`${link(`/libraries/${library}/`)}#python`}>{title(library)}</a></>)}</p>
+  </section>
+</Base>

@@ -1,5 +1,5 @@
 /** The checker on the home page and the clickable grids. */
-import { findErrors, lookUp, looseNames, pairsIn, readVersions, remedy, settle, type Around, type Index, type KnownError, type Needs, type Pin, type Result } from '../lib/match.ts';
+import { findErrors, inWords, lookUp, looseNames, notFound, ownIndex, pairsIn, pythonHelp, pythonLines, readVersions, remedy, settle, type Around, type Index, type KnownError, type Needs, type NotFound, type Pin, type Python, type Result, SYSTEMS, normal } from '../lib/match.ts';
 import { names, order } from '../lib/words.ts';
 
 const { base = '', repo = '', build = '' } = document.body.dataset;
@@ -20,7 +20,7 @@ function el(tag: string, attributes: Record<string, string> = {}, ...children: C
   node.append(...children.filter((child): child is Node | string => Boolean(child)));
   return node;
 }
-const command = (text: string) => el('div', { class: 'command' }, el('code', {}, ...text.split(/(\s+)/).map((part) => (part.trim() ? el('span', {}, part) : part))), el('button', { type: 'button', 'data-copy': text }, 'Copy'));
+const command = (text: string) => el('div', { class: 'command' }, el('code', {}, ...text.split(/(\s+)/).map((part) => (part.trim() && part.length < 26 ? el('span', {}, part) : part))), el('button', { type: 'button', 'data-copy': text }, 'Copy'));
 const request = (a: string, va: string, b: string, vb: string) =>
   `https://github.com/${repo}/issues/new?template=test-request.yml&title=${encodeURIComponent(`Test ${a} ${va} with ${b} ${vb}`)}&versions=${encodeURIComponent(`${a}==${va}\n${b}==${vb}`)}`;
 
@@ -69,6 +69,33 @@ async function download(a: string, b: string, va: string, vb: string) {
   link.click();
 }
 
+/** A package that pip or uv could not find: what it has files for, and what this Python can take instead. */
+async function noFile(one: NotFound, index: Index) {
+  const library = normal(one.name);
+  const known = library in index.libraries;
+  const help = known ? pythonHelp((await get<{ releases: Record<string, Python> }>(`pythons/${library}.json`)).releases, one.rule, one.listed) : undefined;
+  const gone = help && !help.version && one.rule.startsWith('==');
+  const card = el('section', { class: 'answer', 'data-v': 'conflict' }, el('span', { class: 'tag', 'data-v': 'conflict' }, names.conflict),
+    el('h3', {}, gone ? `There is no ${library} ${one.rule.slice(2)} on PyPI` : `No file of ${one.name}${one.rule} fits your Python or your computer`));
+  const say = (...text: Child[]) => card.append(el('p', {}, ...text));
+  if (library !== one.name) say(`The package is called ${library}, not ${one.name}.`);
+  const server = ownIndex(library, one.rule);
+  if (server) say('PyPI has no such builds. PyTorch keeps them on its own server, which the command below adds.');
+  if (help?.version && Object.keys(help.python).length) {
+    say(`${library} ${help.version} has files for:`);
+    card.append(el('ul', {}, ...pythonLines(help.python).map((line) => el('li', {}, line)), ...Object.entries(help.last).map(([system, [last, spans]]) => el('li', { class: 'soft' }, `${SYSTEMS[system]}: the last one was ${library} ${last} (Python ${inWords(spans)})`))));
+    const [first, newest] = help.fits;
+    if (first) say(`${help.yours ? `The versions in your error show that this is Python ${help.yours}. It` : 'Your Python'} can take ${library} ${first}${first === newest ? '' : ` to ${newest}`}.`);
+    const wanted = server ? `${library}${one.rule}` : `${library}==${help.version}`;
+    say(`To get ${wanted.replace('==', ' ')}, use Python ${help.use}:`);
+    card.append(command(`uv venv --python ${help.use}`), command(`uv pip install "${wanted}"${server && ` --extra-index-url ${server}`}`));
+  } else if (help?.version) say(`${library} ${help.version} has no ready-made files, only its source code.`);
+  else if (!known) say('pip and uv say this when none of the files of a package fit. Usually your Python is too new or too old for it.');
+  if (help?.near.length) say(`The closest ${help.near.length > 1 ? 'releases are' : 'release is'} ${help.near.join(' and ')}.`);
+  card.append(el('p', { class: 'links' }, known && el('a', { href: `${base}/libraries/${library}/#python` }, `Which ${library} each Python can install`), el('a', { href: `${base}/errors/no-matching-distribution/` }, 'What else causes this error')));
+  return card;
+}
+
 const note = (heading: string, ...rest: Child[]) => el('section', { class: 'answer' }, el('h3', {}, heading), ...rest);
 
 /** Sets without a result of their own, and what the tested sets around each one say. */
@@ -87,7 +114,7 @@ async function check(text: string): Promise<HTMLElement[]> {
   const [index, book] = await Promise.all([get<Index>('index.json'), get<{ errors: KnownError[] }>('errors.json')]);
   const pins: Pin[] = readVersions(text, Object.keys(index.libraries));
   const looksLikeError = /error|exception|traceback|cannot import|no module|unexpected keyword/i.test(text);
-  const cards: HTMLElement[] = [];
+  const cards: HTMLElement[] = await Promise.all(notFound(text).slice(0, 4).map((one) => noFile(one, index)));
   for (const { error, exact } of looksLikeError || pins.length < 2 ? findErrors(text, book.errors) : []) {
     cards.push(el('section', { class: 'answer', 'data-v': error.fix.length ? 'fixable' : 'breaks' },
       el('span', { class: 'tag', 'data-v': error.fix.length ? 'fixable' : 'breaks' }, exact ? 'We know this error' : 'This looks close'),

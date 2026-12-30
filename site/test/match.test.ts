@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { allows, around, closest, find, findErrors, lookUp, looseNames, measure, pairsIn, readVersions, remedy, settle } from '../src/lib/match.ts';
+import { allows, around, closest, find, findErrors, inWords, lookUp, looseNames, measure, notFound, ownIndex, pairsIn, pythonHelp, pythonLines, readVersions, remedy, settle } from '../src/lib/match.ts';
 
 const cases = JSON.parse(readFileSync(new URL('../../tests/cases.json', import.meta.url), 'utf8'));
 const pins = (map: Record<string, string>) => Object.entries(map).map(([name, version]) => ({ name, version }));
@@ -18,6 +18,15 @@ test('finds the set that answers', () => {
 });
 test('knows what the neighbours of an untested set say', () => {
   for (const [about, cells, a, b, expected] of cases.around) assert.deepEqual(around(cells, { x: a, y: b }) ?? null, expected, about);
+});
+test('reads what an installer could not find', () => {
+  for (const [text, expected] of cases.not_found) assert.deepEqual(notFound(text), expected, text);
+});
+test('explains which Python fits', () => {
+  for (const [about, releases, rule, listed, expected] of cases.python_help) assert.deepEqual(pythonHelp(releases, rule, listed), expected, about);
+  for (const [python, expected] of cases.python_lines) assert.deepEqual(pythonLines(python), expected);
+  for (const [spans, expected] of cases.spans) assert.equal(inWords(spans), expected);
+  for (const [library, rule, expected] of cases.own_index) assert.equal(ownIndex(library, rule), expected);
 });
 test('reads the rules of a package', () => {
   for (const [version, rule, expected] of cases.allows) assert.equal(allows(version, rule) ?? null, expected, `${version} ${rule}`);

@@ -26,7 +26,8 @@
       ],
       "langchain-openai": [
         "1.4.0"
-      ]
+      ],
+      "torchvision": []
     },
     "pairs": [
       {
@@ -125,6 +126,54 @@
         "torch": "2.4",
         "openai": "1.40",
         "httpx": "0.27"
+      }
+    ],
+    [
+      "ERROR: pip's dependency resolver does not currently take into account all the packages that are installed. This behaviour is the source of the following dependency conflicts.\ntorchvision 0.19.1 requires torch==2.4.1, but you have torch 2.5.1 which is incompatible.\n",
+      {
+        "torchvision": "0.19.1",
+        "torch": "2.5.1"
+      }
+    ],
+    [
+      "ERROR: pip's dependency resolver does not currently take into account all the packages that are installed. This behaviour is the source of the following dependency conflicts.\nlangchain-openai 1.1.14 requires openai<3.0.0,>=2.26.0, but you have openai 2.24.0 which is incompatible.\n",
+      {
+        "langchain-openai": "1.1.14",
+        "openai": "2.24.0"
+      }
+    ],
+    [
+      "torchvision 0.19.1 has requirement torch==2.4.1, but you have torch 2.4.0.\n",
+      {
+        "torchvision": "0.19.1",
+        "torch": "2.4.0"
+      }
+    ],
+    [
+      "  × No solution found when resolving dependencies:\n  ╰─▶ Because torchvision==0.19.1 depends on\n      torch==2.4.1 and you require torch==2.4.0, we can conclude that you require torch==2.4.0 and torchvision==0.19.1 are incompatible.\n",
+      {
+        "torchvision": "0.19.1",
+        "torch": "2.4.0"
+      }
+    ],
+    [
+      "ERROR: Cannot install torch==2.4.0 and torchvision==0.19.1 because these package versions have conflicting dependencies.\n\nThe conflict is caused by:\n    The user requested torch==2.4.0\n    torchvision 0.19.1 depends on torch==2.4.1\n",
+      {
+        "torchvision": "0.19.1",
+        "torch": "2.4.0"
+      }
+    ],
+    [
+      "The conflict is caused by:\n    torchvision 0.19.1 depends on torch==2.4.1\n    The user requested torch>=2.5\n",
+      {
+        "torchvision": "0.19.1"
+      }
+    ],
+    [
+      "torchvision==0.19.1  # requires torch==2.4.1\ntorch==2.4.0",
+      {
+        "torchvision": "0.19.1",
+        "torch": "2.4.0"
       }
     ]
   ],
@@ -1595,6 +1644,1167 @@
       {
         "around": null
       }
+    ]
+  ],
+  "not_found": [
+    [
+      "ERROR: Could not find a version that satisfies the requirement torch==2.4.1 (from versions: 2.6.0, 2.7.0, 2.7.1, 2.8.0, 2.9.0, 2.9.1, 2.10.0, 2.11.0, 2.12.0, 2.12.1, 2.13.0, 2.14.0, 2.14.1, 2.15.0, 2.16.0)\nERROR: No matching distribution found for torch==2.4.1\n",
+      [
+        {
+          "name": "torch",
+          "rule": "==2.4.1",
+          "listed": [
+            "2.6.0",
+            "2.7.0",
+            "2.7.1",
+            "2.8.0",
+            "2.9.0",
+            "2.9.1",
+            "2.10.0",
+            "2.11.0",
+            "2.12.0",
+            "2.12.1",
+            "2.13.0",
+            "2.14.0",
+            "2.14.1",
+            "2.15.0",
+            "2.16.0"
+          ]
+        }
+      ]
+    ],
+    [
+      "ERROR: Could not find a version that satisfies the requirement torch==1.13.1+cu117 (from versions: 2.6.0, 2.7.0, 2.7.1, 2.8.0, 2.9.0, 2.9.1, 2.10.0, 2.11.0, 2.12.0, 2.12.1, 2.13.0, 2.14.0, 2.14.1, 2.15.0, 2.16.0)\nERROR: No matching distribution found for torch==1.13.1+cu117\n",
+      [
+        {
+          "name": "torch",
+          "rule": "==1.13.1+cu117",
+          "listed": [
+            "2.6.0",
+            "2.7.0",
+            "2.7.1",
+            "2.8.0",
+            "2.9.0",
+            "2.9.1",
+            "2.10.0",
+            "2.11.0",
+            "2.12.0",
+            "2.12.1",
+            "2.13.0",
+            "2.14.0",
+            "2.14.1",
+            "2.15.0",
+            "2.16.0"
+          ]
+        }
+      ]
+    ],
+    [
+      "ERROR: Could not find a version that satisfies the requirement faiss (from versions: none)\nERROR: No matching distribution found for faiss\n",
+      [
+        {
+          "name": "faiss",
+          "rule": "",
+          "listed": []
+        }
+      ]
+    ],
+    [
+      "ERROR: Could not find a version that satisfies the requirement torch<2 (from versions: 2.6.0, 2.7.0, 2.7.1, 2.8.0, 2.9.0, 2.9.1, 2.10.0, 2.11.0, 2.12.0, 2.12.1, 2.13.0, 2.14.0, 2.14.1, 2.15.0, 2.16.0)\nERROR: No matching distribution found for torch<2\n",
+      [
+        {
+          "name": "torch",
+          "rule": "<2",
+          "listed": [
+            "2.6.0",
+            "2.7.0",
+            "2.7.1",
+            "2.8.0",
+            "2.9.0",
+            "2.9.1",
+            "2.10.0",
+            "2.11.0",
+            "2.12.0",
+            "2.12.1",
+            "2.13.0",
+            "2.14.0",
+            "2.14.1",
+            "2.15.0",
+            "2.16.0"
+          ]
+        }
+      ]
+    ],
+    [
+      "ERROR: Ignored the following yanked versions: 0.1.5\nERROR: Could not find a version that satisfies the requirement langchain-core==99.1 (from versions: 0.0.1, 0.0.13rc1, 0.1.0)\nERROR: No matching distribution found for langchain-core==99.1\n",
+      [
+        {
+          "name": "langchain-core",
+          "rule": "==99.1",
+          "listed": [
+            "0.0.1",
+            "0.0.13rc1",
+            "0.1.0"
+          ]
+        }
+      ]
+    ],
+    [
+      "ERROR: No matching distribution found for Torch_Audio[extra]>=2.0,<3\n",
+      [
+        {
+          "name": "torch-audio",
+          "rule": ">=2.0,<3",
+          "listed": null
+        }
+      ]
+    ],
+    [
+      "I get \"No matching distribution found for torch==2.4.1\". What now?",
+      [
+        {
+          "name": "torch",
+          "rule": "==2.4.1",
+          "listed": null
+        }
+      ]
+    ],
+    [
+      "  × No solution found when resolving dependencies:\n  ╰─▶ Because torch==2.4.1 has no wheels with a matching Python ABI tag\n      (e.g., `cp313`) and you require torch==2.4.1, we can conclude that your\n      requirements are unsatisfiable.\n\nhint: You require CPython 3.13 (`cp313`), but we only found wheels for `torch` (v2.4.1) with the following Python ABI tags: `cp38`, `cp39`, `cp310`, `cp311`, `cp312`\n",
+      [
+        {
+          "name": "torch",
+          "rule": "==2.4.1",
+          "listed": null
+        }
+      ]
+    ],
+    [
+      "  × No solution found when resolving dependencies:\n  ╰─▶ Because torch==2.4.1 has no wheels with a matching platform tag (e.g.,\n      `macosx_13_0_x86_64`) and you require torch==2.4.1, we can conclude that\n      your requirements are unsatisfiable.\n\nhint: Wheels are available for `torch` (v2.4.1) on the following platforms: `manylinux1_x86_64`, `manylinux2014_aarch64`, `macosx_11_0_arm64`, `win_amd64`\n",
+      [
+        {
+          "name": "torch",
+          "rule": "==2.4.1",
+          "listed": null
+        }
+      ]
+    ],
+    [
+      "  × No solution found when resolving dependencies:\n  ╰─▶ Because there is no version of torch==2.4.7 and you require\n      torch==2.4.7, we can conclude that your requirements are unsatisfiable.\n",
+      [
+        {
+          "name": "torch",
+          "rule": "==2.4.7",
+          "listed": null
+        }
+      ]
+    ],
+    [
+      "  × No solution found when resolving dependencies:\n  ╰─▶ Because the requested Python version (>=3.8) does not satisfy\n      Python>=3.11.0 and transformers==5.27.1 depends on Python>=3.11.0, we\n      can conclude that transformers==5.27.1 cannot be used.\n      And because only transformers<=5.27.1 is available and you require\n      transformers==5.27.1, we can conclude that your requirements are\n      unsatisfiable.\n\nhint: The `--python-version` value (>=3.8) includes Python versions that are not supported by your dependencies (e.g., transformers==5.27.1 only supports >=3.11.0). Consider using a higher `--python-version` value.\n",
+      [
+        {
+          "name": "transformers",
+          "rule": "==5.27.1",
+          "listed": null
+        }
+      ]
+    ],
+    [
+      "  × No solution found when resolving dependencies:\n  ╰─▶ Because torch<=1.13.1 has no wheels with a matching Python ABI tag\n      (e.g., `cp313`) and only the following versions of torch are available:\n          torch<=1.13.1\n          torch>=2\n      we can conclude that torch<2 cannot be used.\n      And because you require torch<2, we can conclude that your requirements\n      are unsatisfiable.\n\nhint: You require CPython 3.13 (`cp313`), but we only found wheels for `torch` (v1.13.1) with the following Python ABI tags: `cp37m`, `cp38`, `cp39`, `cp310`, `cp311`\n",
+      [
+        {
+          "name": "torch",
+          "rule": "<2",
+          "listed": null
+        }
+      ]
+    ],
+    [
+      "  × No solution found when resolving dependencies:\n  ╰─▶ Because torch<=2.1.2 has no wheels with a matching Python ABI tag (e.g.,\n      `cp312`) and only the following versions of torch are available:\n          torch<=2.1.2\n          torch>=2.2.0\n      we can conclude that torch<2.2.0 cannot be used.\n      And because torch>=2.2.0 has no wheels with a matching platform tag\n      (e.g., `win32`) and you require torch, we can conclude that your\n      requirements are unsatisfiable.\n\nhint: You require CPython 3.12 (`cp312`), but we only found wheels for `torch` (v2.1.2) with the following Python ABI tags: `cp38`, `cp39`, `cp310`, `cp311`\nhint: Wheels are available for `torch` (v2.16.0) on the following platforms: `manylinux_2_28_aarch64`, `manylinux_2_28_x86_64`, `macosx_14_0_arm64`, `win_amd64`\n",
+      [
+        {
+          "name": "torch",
+          "rule": "",
+          "listed": null
+        }
+      ]
+    ],
+    [
+      "Because chroma-hnswlib==0.7.3 has no usable wheels and chromadb==0.5.0 depends on chroma-hnswlib==0.7.3, we can conclude that chromadb==0.5.0 cannot be used. And because you require chromadb==0.5.0, we can conclude that your requirements are unsatisfiable.",
+      [
+        {
+          "name": "chroma-hnswlib",
+          "rule": "==0.7.3",
+          "listed": null
+        }
+      ]
+    ],
+    [
+      "ERROR: Package 'transformers' requires a different Python: 3.8.10 not in '>=3.11.0'\n",
+      [
+        {
+          "name": "transformers",
+          "rule": "",
+          "listed": null
+        }
+      ]
+    ],
+    [
+      "torch==2.4.1\ntransformers==4.44.2\n",
+      []
+    ],
+    [
+      "ImportError: cannot import name 'cached_download' from 'huggingface_hub'",
+      []
+    ],
+    [
+      "Because torch==2.4.1.+cu121 has no wheels with a matching Python ABI tag, we can conclude that",
+      []
+    ]
+  ],
+  "python_help": [
+    [
+      "exact, and the list of pip shows Python 3.13",
+      {
+        "1.13.1": {
+          "linux": "3.8-3.11",
+          "linux-arm": "3.8-3.10",
+          "windows": "3.8-3.10",
+          "mac": "3.8-3.10",
+          "mac-intel": "3.8-3.10"
+        },
+        "2.2.2": {
+          "linux": "3.8-3.12",
+          "linux-arm": "3.8-3.12",
+          "windows": "3.8-3.12",
+          "mac": "3.8-3.12",
+          "mac-intel": "3.8-3.12"
+        },
+        "2.4.1": {
+          "linux": "3.8-3.12",
+          "linux-arm": "3.8-3.12",
+          "windows": "3.8-3.12",
+          "mac": "3.8-3.12"
+        },
+        "2.5.1": {
+          "linux": "3.9-3.13",
+          "linux-arm": "3.9-3.12",
+          "windows": "3.9-3.12",
+          "mac": "3.9-3.12"
+        },
+        "2.6.0": {
+          "linux": "3.9-3.13",
+          "linux-arm": "3.9-3.13",
+          "windows": "3.9-3.13",
+          "mac": "3.9-3.13"
+        },
+        "2.9.0": {
+          "linux": "3.10-3.14",
+          "linux-arm": "3.10-3.14",
+          "windows": "3.10-3.14",
+          "mac": "3.10-3.14"
+        }
+      },
+      "==2.4.1",
+      [
+        "2.6.0",
+        "2.9.0"
+      ],
+      {
+        "version": "2.4.1",
+        "python": {
+          "linux": "3.8-3.12",
+          "linux-arm": "3.8-3.12",
+          "windows": "3.8-3.12",
+          "mac": "3.8-3.12"
+        },
+        "near": [],
+        "last": {
+          "mac-intel": [
+            "2.2.2",
+            "3.8-3.12"
+          ]
+        },
+        "use": "3.12",
+        "yours": "3.13",
+        "fits": [
+          "2.6.0",
+          "2.9.0"
+        ]
+      }
+    ],
+    [
+      "the list of pip tells which Python it is",
+      {
+        "1.0.0": {
+          "linux": "3.8-3.9",
+          "linux-arm": "3.8-3.9",
+          "windows": "3.8-3.9",
+          "mac": "3.8-3.9"
+        },
+        "2.0.0": {
+          "linux": "3.9-3.10",
+          "linux-arm": "3.9-3.10",
+          "windows": "3.9-3.10",
+          "mac": "3.9-3.10"
+        }
+      },
+      "==1.0.0",
+      [
+        "2.0.0"
+      ],
+      {
+        "version": "1.0.0",
+        "python": {
+          "linux": "3.8-3.9",
+          "linux-arm": "3.8-3.9",
+          "windows": "3.8-3.9",
+          "mac": "3.8-3.9"
+        },
+        "near": [],
+        "last": {},
+        "use": "3.9",
+        "yours": "3.10",
+        "fits": [
+          "2.0.0",
+          "2.0.0"
+        ]
+      }
+    ],
+    [
+      "the list fits two Pythons, so nobody can say which one it is",
+      {
+        "1.0.0": {
+          "linux": "3.8",
+          "linux-arm": "3.8",
+          "windows": "3.8",
+          "mac": "3.8"
+        },
+        "2.0.0": {
+          "linux": "3.9-3.10",
+          "linux-arm": "3.9-3.10",
+          "windows": "3.9-3.10",
+          "mac": "3.9-3.10"
+        }
+      },
+      "==1.0.0",
+      [
+        "2.0.0"
+      ],
+      {
+        "version": "1.0.0",
+        "python": {
+          "linux": "3.8",
+          "linux-arm": "3.8",
+          "windows": "3.8",
+          "mac": "3.8"
+        },
+        "near": [],
+        "last": {},
+        "use": "3.8",
+        "yours": "",
+        "fits": [
+          "2.0.0",
+          "2.0.0"
+        ]
+      }
+    ],
+    [
+      "an older list than ours still counts",
+      {
+        "1.13.1": {
+          "linux": "3.8-3.11",
+          "linux-arm": "3.8-3.10",
+          "windows": "3.8-3.10",
+          "mac": "3.8-3.10",
+          "mac-intel": "3.8-3.10"
+        },
+        "2.2.2": {
+          "linux": "3.8-3.12",
+          "linux-arm": "3.8-3.12",
+          "windows": "3.8-3.12",
+          "mac": "3.8-3.12",
+          "mac-intel": "3.8-3.12"
+        },
+        "2.4.1": {
+          "linux": "3.8-3.12",
+          "linux-arm": "3.8-3.12",
+          "windows": "3.8-3.12",
+          "mac": "3.8-3.12"
+        },
+        "2.5.1": {
+          "linux": "3.9-3.13",
+          "linux-arm": "3.9-3.12",
+          "windows": "3.9-3.12",
+          "mac": "3.9-3.12"
+        },
+        "2.6.0": {
+          "linux": "3.9-3.13",
+          "linux-arm": "3.9-3.13",
+          "windows": "3.9-3.13",
+          "mac": "3.9-3.13"
+        },
+        "2.9.0": {
+          "linux": "3.10-3.14",
+          "linux-arm": "3.10-3.14",
+          "windows": "3.10-3.14",
+          "mac": "3.10-3.14"
+        }
+      },
+      "==2.4.1",
+      [
+        "2.6.0"
+      ],
+      {
+        "version": "2.4.1",
+        "python": {
+          "linux": "3.8-3.12",
+          "linux-arm": "3.8-3.12",
+          "windows": "3.8-3.12",
+          "mac": "3.8-3.12"
+        },
+        "near": [],
+        "last": {
+          "mac-intel": [
+            "2.2.2",
+            "3.8-3.12"
+          ]
+        },
+        "use": "3.12",
+        "yours": "3.13",
+        "fits": [
+          "2.6.0",
+          "2.6.0"
+        ]
+      }
+    ],
+    [
+      "nothing fits",
+      {
+        "1.13.1": {
+          "linux": "3.8-3.11",
+          "linux-arm": "3.8-3.10",
+          "windows": "3.8-3.10",
+          "mac": "3.8-3.10",
+          "mac-intel": "3.8-3.10"
+        },
+        "2.2.2": {
+          "linux": "3.8-3.12",
+          "linux-arm": "3.8-3.12",
+          "windows": "3.8-3.12",
+          "mac": "3.8-3.12",
+          "mac-intel": "3.8-3.12"
+        },
+        "2.4.1": {
+          "linux": "3.8-3.12",
+          "linux-arm": "3.8-3.12",
+          "windows": "3.8-3.12",
+          "mac": "3.8-3.12"
+        },
+        "2.5.1": {
+          "linux": "3.9-3.13",
+          "linux-arm": "3.9-3.12",
+          "windows": "3.9-3.12",
+          "mac": "3.9-3.12"
+        },
+        "2.6.0": {
+          "linux": "3.9-3.13",
+          "linux-arm": "3.9-3.13",
+          "windows": "3.9-3.13",
+          "mac": "3.9-3.13"
+        },
+        "2.9.0": {
+          "linux": "3.10-3.14",
+          "linux-arm": "3.10-3.14",
+          "windows": "3.10-3.14",
+          "mac": "3.10-3.14"
+        }
+      },
+      "==2.4.1",
+      [],
+      {
+        "version": "2.4.1",
+        "python": {
+          "linux": "3.8-3.12",
+          "linux-arm": "3.8-3.12",
+          "windows": "3.8-3.12",
+          "mac": "3.8-3.12"
+        },
+        "near": [],
+        "last": {
+          "mac-intel": [
+            "2.2.2",
+            "3.8-3.12"
+          ]
+        },
+        "use": "3.12",
+        "yours": "",
+        "fits": []
+      }
+    ],
+    [
+      "not on PyPI",
+      {
+        "1.13.1": {
+          "linux": "3.8-3.11",
+          "linux-arm": "3.8-3.10",
+          "windows": "3.8-3.10",
+          "mac": "3.8-3.10",
+          "mac-intel": "3.8-3.10"
+        },
+        "2.2.2": {
+          "linux": "3.8-3.12",
+          "linux-arm": "3.8-3.12",
+          "windows": "3.8-3.12",
+          "mac": "3.8-3.12",
+          "mac-intel": "3.8-3.12"
+        },
+        "2.4.1": {
+          "linux": "3.8-3.12",
+          "linux-arm": "3.8-3.12",
+          "windows": "3.8-3.12",
+          "mac": "3.8-3.12"
+        },
+        "2.5.1": {
+          "linux": "3.9-3.13",
+          "linux-arm": "3.9-3.12",
+          "windows": "3.9-3.12",
+          "mac": "3.9-3.12"
+        },
+        "2.6.0": {
+          "linux": "3.9-3.13",
+          "linux-arm": "3.9-3.13",
+          "windows": "3.9-3.13",
+          "mac": "3.9-3.13"
+        },
+        "2.9.0": {
+          "linux": "3.10-3.14",
+          "linux-arm": "3.10-3.14",
+          "windows": "3.10-3.14",
+          "mac": "3.10-3.14"
+        }
+      },
+      "==2.4.7",
+      null,
+      {
+        "version": "",
+        "python": {},
+        "near": [
+          "2.4.1",
+          "2.5.1"
+        ],
+        "last": {},
+        "use": "",
+        "yours": "",
+        "fits": []
+      }
+    ],
+    [
+      "newer than everything",
+      {
+        "1.13.1": {
+          "linux": "3.8-3.11",
+          "linux-arm": "3.8-3.10",
+          "windows": "3.8-3.10",
+          "mac": "3.8-3.10",
+          "mac-intel": "3.8-3.10"
+        },
+        "2.2.2": {
+          "linux": "3.8-3.12",
+          "linux-arm": "3.8-3.12",
+          "windows": "3.8-3.12",
+          "mac": "3.8-3.12",
+          "mac-intel": "3.8-3.12"
+        },
+        "2.4.1": {
+          "linux": "3.8-3.12",
+          "linux-arm": "3.8-3.12",
+          "windows": "3.8-3.12",
+          "mac": "3.8-3.12"
+        },
+        "2.5.1": {
+          "linux": "3.9-3.13",
+          "linux-arm": "3.9-3.12",
+          "windows": "3.9-3.12",
+          "mac": "3.9-3.12"
+        },
+        "2.6.0": {
+          "linux": "3.9-3.13",
+          "linux-arm": "3.9-3.13",
+          "windows": "3.9-3.13",
+          "mac": "3.9-3.13"
+        },
+        "2.9.0": {
+          "linux": "3.10-3.14",
+          "linux-arm": "3.10-3.14",
+          "windows": "3.10-3.14",
+          "mac": "3.10-3.14"
+        }
+      },
+      "==99.1",
+      null,
+      {
+        "version": "",
+        "python": {},
+        "near": [
+          "2.9.0"
+        ],
+        "last": {},
+        "use": "",
+        "yours": "",
+        "fits": []
+      }
+    ],
+    [
+      "a short version",
+      {
+        "1.13.1": {
+          "linux": "3.8-3.11",
+          "linux-arm": "3.8-3.10",
+          "windows": "3.8-3.10",
+          "mac": "3.8-3.10",
+          "mac-intel": "3.8-3.10"
+        },
+        "2.2.2": {
+          "linux": "3.8-3.12",
+          "linux-arm": "3.8-3.12",
+          "windows": "3.8-3.12",
+          "mac": "3.8-3.12",
+          "mac-intel": "3.8-3.12"
+        },
+        "2.4.1": {
+          "linux": "3.8-3.12",
+          "linux-arm": "3.8-3.12",
+          "windows": "3.8-3.12",
+          "mac": "3.8-3.12"
+        },
+        "2.5.1": {
+          "linux": "3.9-3.13",
+          "linux-arm": "3.9-3.12",
+          "windows": "3.9-3.12",
+          "mac": "3.9-3.12"
+        },
+        "2.6.0": {
+          "linux": "3.9-3.13",
+          "linux-arm": "3.9-3.13",
+          "windows": "3.9-3.13",
+          "mac": "3.9-3.13"
+        },
+        "2.9.0": {
+          "linux": "3.10-3.14",
+          "linux-arm": "3.10-3.14",
+          "windows": "3.10-3.14",
+          "mac": "3.10-3.14"
+        }
+      },
+      "==2.6",
+      null,
+      {
+        "version": "2.6.0",
+        "python": {
+          "linux": "3.9-3.13",
+          "linux-arm": "3.9-3.13",
+          "windows": "3.9-3.13",
+          "mac": "3.9-3.13"
+        },
+        "near": [],
+        "last": {
+          "mac-intel": [
+            "2.2.2",
+            "3.8-3.12"
+          ]
+        },
+        "use": "3.12",
+        "yours": "",
+        "fits": []
+      }
+    ],
+    [
+      "a build of PyTorch",
+      {
+        "1.13.1": {
+          "linux": "3.8-3.11",
+          "linux-arm": "3.8-3.10",
+          "windows": "3.8-3.10",
+          "mac": "3.8-3.10",
+          "mac-intel": "3.8-3.10"
+        },
+        "2.2.2": {
+          "linux": "3.8-3.12",
+          "linux-arm": "3.8-3.12",
+          "windows": "3.8-3.12",
+          "mac": "3.8-3.12",
+          "mac-intel": "3.8-3.12"
+        },
+        "2.4.1": {
+          "linux": "3.8-3.12",
+          "linux-arm": "3.8-3.12",
+          "windows": "3.8-3.12",
+          "mac": "3.8-3.12"
+        },
+        "2.5.1": {
+          "linux": "3.9-3.13",
+          "linux-arm": "3.9-3.12",
+          "windows": "3.9-3.12",
+          "mac": "3.9-3.12"
+        },
+        "2.6.0": {
+          "linux": "3.9-3.13",
+          "linux-arm": "3.9-3.13",
+          "windows": "3.9-3.13",
+          "mac": "3.9-3.13"
+        },
+        "2.9.0": {
+          "linux": "3.10-3.14",
+          "linux-arm": "3.10-3.14",
+          "windows": "3.10-3.14",
+          "mac": "3.10-3.14"
+        }
+      },
+      "==1.13.1+cu117",
+      null,
+      {
+        "version": "1.13.1",
+        "python": {
+          "linux": "3.8-3.11",
+          "linux-arm": "3.8-3.10",
+          "windows": "3.8-3.10",
+          "mac": "3.8-3.10",
+          "mac-intel": "3.8-3.10"
+        },
+        "near": [],
+        "last": {},
+        "use": "3.10",
+        "yours": "",
+        "fits": []
+      }
+    ],
+    [
+      "a range takes the newest release that fits",
+      {
+        "1.13.1": {
+          "linux": "3.8-3.11",
+          "linux-arm": "3.8-3.10",
+          "windows": "3.8-3.10",
+          "mac": "3.8-3.10",
+          "mac-intel": "3.8-3.10"
+        },
+        "2.2.2": {
+          "linux": "3.8-3.12",
+          "linux-arm": "3.8-3.12",
+          "windows": "3.8-3.12",
+          "mac": "3.8-3.12",
+          "mac-intel": "3.8-3.12"
+        },
+        "2.4.1": {
+          "linux": "3.8-3.12",
+          "linux-arm": "3.8-3.12",
+          "windows": "3.8-3.12",
+          "mac": "3.8-3.12"
+        },
+        "2.5.1": {
+          "linux": "3.9-3.13",
+          "linux-arm": "3.9-3.12",
+          "windows": "3.9-3.12",
+          "mac": "3.9-3.12"
+        },
+        "2.6.0": {
+          "linux": "3.9-3.13",
+          "linux-arm": "3.9-3.13",
+          "windows": "3.9-3.13",
+          "mac": "3.9-3.13"
+        },
+        "2.9.0": {
+          "linux": "3.10-3.14",
+          "linux-arm": "3.10-3.14",
+          "windows": "3.10-3.14",
+          "mac": "3.10-3.14"
+        }
+      },
+      "<2",
+      null,
+      {
+        "version": "1.13.1",
+        "python": {
+          "linux": "3.8-3.11",
+          "linux-arm": "3.8-3.10",
+          "windows": "3.8-3.10",
+          "mac": "3.8-3.10",
+          "mac-intel": "3.8-3.10"
+        },
+        "near": [],
+        "last": {},
+        "use": "3.10",
+        "yours": "",
+        "fits": []
+      }
+    ],
+    [
+      "no version takes the newest",
+      {
+        "1.13.1": {
+          "linux": "3.8-3.11",
+          "linux-arm": "3.8-3.10",
+          "windows": "3.8-3.10",
+          "mac": "3.8-3.10",
+          "mac-intel": "3.8-3.10"
+        },
+        "2.2.2": {
+          "linux": "3.8-3.12",
+          "linux-arm": "3.8-3.12",
+          "windows": "3.8-3.12",
+          "mac": "3.8-3.12",
+          "mac-intel": "3.8-3.12"
+        },
+        "2.4.1": {
+          "linux": "3.8-3.12",
+          "linux-arm": "3.8-3.12",
+          "windows": "3.8-3.12",
+          "mac": "3.8-3.12"
+        },
+        "2.5.1": {
+          "linux": "3.9-3.13",
+          "linux-arm": "3.9-3.12",
+          "windows": "3.9-3.12",
+          "mac": "3.9-3.12"
+        },
+        "2.6.0": {
+          "linux": "3.9-3.13",
+          "linux-arm": "3.9-3.13",
+          "windows": "3.9-3.13",
+          "mac": "3.9-3.13"
+        },
+        "2.9.0": {
+          "linux": "3.10-3.14",
+          "linux-arm": "3.10-3.14",
+          "windows": "3.10-3.14",
+          "mac": "3.10-3.14"
+        }
+      },
+      "",
+      null,
+      {
+        "version": "2.9.0",
+        "python": {
+          "linux": "3.10-3.14",
+          "linux-arm": "3.10-3.14",
+          "windows": "3.10-3.14",
+          "mac": "3.10-3.14"
+        },
+        "near": [],
+        "last": {
+          "mac-intel": [
+            "2.2.2",
+            "3.8-3.12"
+          ]
+        },
+        "use": "3.12",
+        "yours": "",
+        "fits": []
+      }
+    ],
+    [
+      "a rule that we cannot read takes the newest",
+      {
+        "1.13.1": {
+          "linux": "3.8-3.11",
+          "linux-arm": "3.8-3.10",
+          "windows": "3.8-3.10",
+          "mac": "3.8-3.10",
+          "mac-intel": "3.8-3.10"
+        },
+        "2.2.2": {
+          "linux": "3.8-3.12",
+          "linux-arm": "3.8-3.12",
+          "windows": "3.8-3.12",
+          "mac": "3.8-3.12",
+          "mac-intel": "3.8-3.12"
+        },
+        "2.4.1": {
+          "linux": "3.8-3.12",
+          "linux-arm": "3.8-3.12",
+          "windows": "3.8-3.12",
+          "mac": "3.8-3.12"
+        },
+        "2.5.1": {
+          "linux": "3.9-3.13",
+          "linux-arm": "3.9-3.12",
+          "windows": "3.9-3.12",
+          "mac": "3.9-3.12"
+        },
+        "2.6.0": {
+          "linux": "3.9-3.13",
+          "linux-arm": "3.9-3.13",
+          "windows": "3.9-3.13",
+          "mac": "3.9-3.13"
+        },
+        "2.9.0": {
+          "linux": "3.10-3.14",
+          "linux-arm": "3.10-3.14",
+          "windows": "3.10-3.14",
+          "mac": "3.10-3.14"
+        }
+      },
+      "~=2.4.0",
+      null,
+      {
+        "version": "2.9.0",
+        "python": {
+          "linux": "3.10-3.14",
+          "linux-arm": "3.10-3.14",
+          "windows": "3.10-3.14",
+          "mac": "3.10-3.14"
+        },
+        "near": [],
+        "last": {
+          "mac-intel": [
+            "2.2.2",
+            "3.8-3.12"
+          ]
+        },
+        "use": "3.12",
+        "yours": "",
+        "fits": []
+      }
+    ],
+    [
+      "source code only",
+      {
+        "0.1.0": {},
+        "0.2.0": {
+          "linux": "3.13-3.14",
+          "linux-arm": "3.13-3.14",
+          "windows": "3.13-3.14",
+          "mac": "3.13-3.14"
+        }
+      },
+      "==0.1.0",
+      null,
+      {
+        "version": "0.1.0",
+        "python": {},
+        "near": [
+          "0.2.0"
+        ],
+        "last": {},
+        "use": "",
+        "yours": "",
+        "fits": []
+      }
+    ],
+    [
+      "a newer Python than our tests",
+      {
+        "0.2.0": {
+          "linux": "3.13-3.14",
+          "linux-arm": "3.13-3.14",
+          "windows": "3.13-3.14",
+          "mac": "3.13-3.14"
+        }
+      },
+      "",
+      null,
+      {
+        "version": "0.2.0",
+        "python": {
+          "linux": "3.13-3.14",
+          "linux-arm": "3.13-3.14",
+          "windows": "3.13-3.14",
+          "mac": "3.13-3.14"
+        },
+        "near": [],
+        "last": {},
+        "use": "3.13",
+        "yours": "",
+        "fits": []
+      }
+    ],
+    [
+      "nothing known",
+      {},
+      "==1.0",
+      null,
+      {
+        "version": "",
+        "python": {},
+        "near": [],
+        "last": {},
+        "use": "",
+        "yours": "",
+        "fits": []
+      }
+    ],
+    [
+      "our lists have no pre-releases, so we do not say that one does not exist",
+      {
+        "1.13.1": {
+          "linux": "3.8-3.11",
+          "linux-arm": "3.8-3.10",
+          "windows": "3.8-3.10",
+          "mac": "3.8-3.10",
+          "mac-intel": "3.8-3.10"
+        },
+        "2.2.2": {
+          "linux": "3.8-3.12",
+          "linux-arm": "3.8-3.12",
+          "windows": "3.8-3.12",
+          "mac": "3.8-3.12",
+          "mac-intel": "3.8-3.12"
+        },
+        "2.4.1": {
+          "linux": "3.8-3.12",
+          "linux-arm": "3.8-3.12",
+          "windows": "3.8-3.12",
+          "mac": "3.8-3.12"
+        },
+        "2.5.1": {
+          "linux": "3.9-3.13",
+          "linux-arm": "3.9-3.12",
+          "windows": "3.9-3.12",
+          "mac": "3.9-3.12"
+        },
+        "2.6.0": {
+          "linux": "3.9-3.13",
+          "linux-arm": "3.9-3.13",
+          "windows": "3.9-3.13",
+          "mac": "3.9-3.13"
+        },
+        "2.9.0": {
+          "linux": "3.10-3.14",
+          "linux-arm": "3.10-3.14",
+          "windows": "3.10-3.14",
+          "mac": "3.10-3.14"
+        }
+      },
+      "==2.5.0rc1",
+      null,
+      {
+        "version": "2.9.0",
+        "python": {
+          "linux": "3.10-3.14",
+          "linux-arm": "3.10-3.14",
+          "windows": "3.10-3.14",
+          "mac": "3.10-3.14"
+        },
+        "near": [],
+        "last": {
+          "mac-intel": [
+            "2.2.2",
+            "3.8-3.12"
+          ]
+        },
+        "use": "3.12",
+        "yours": "",
+        "fits": []
+      }
+    ],
+    [
+      "a later fix of a release is a final release",
+      {
+        "1.7.1.post2": {
+          "linux": "3.8-3.10"
+        }
+      },
+      "==1.7.1.post2",
+      null,
+      {
+        "version": "1.7.1.post2",
+        "python": {
+          "linux": "3.8-3.10"
+        },
+        "near": [],
+        "last": {},
+        "use": "3.10",
+        "yours": "",
+        "fits": []
+      }
+    ]
+  ],
+  "spans": [
+    [
+      "3.8-3.10 3.12",
+      "3.8 to 3.10 and 3.12"
+    ],
+    [
+      "3.12",
+      "3.12"
+    ],
+    [
+      "3.9-3.13",
+      "3.9 to 3.13"
+    ],
+    [
+      "",
+      ""
+    ]
+  ],
+  "python_lines": [
+    [
+      {
+        "linux": "3.8-3.11",
+        "linux-arm": "3.8-3.10",
+        "windows": "3.8-3.10",
+        "mac": "3.8-3.10",
+        "mac-intel": "3.8-3.10"
+      },
+      [
+        "Python 3.8 to 3.11: Linux",
+        "Python 3.8 to 3.10: Linux on ARM, Windows, Macs with an Apple chip and Macs with an Intel chip"
+      ]
+    ],
+    [
+      {
+        "windows": "3.12"
+      },
+      [
+        "Python 3.12: Windows"
+      ]
+    ],
+    [
+      {},
+      []
+    ]
+  ],
+  "own_index": [
+    [
+      "torch",
+      "==1.13.1+cu117",
+      "https://download.pytorch.org/whl/cu117"
+    ],
+    [
+      "torchvision",
+      "==0.19.1+rocm6.1",
+      "https://download.pytorch.org/whl/rocm6.1"
+    ],
+    [
+      "torchaudio",
+      "==2.4.1+cpu",
+      "https://download.pytorch.org/whl/cpu"
+    ],
+    [
+      "torch",
+      "==2.4.1",
+      ""
+    ],
+    [
+      "torch",
+      "==2.4.1+computecanada",
+      ""
+    ],
+    [
+      "torch",
+      "==2.4.1+cu117/../x",
+      ""
+    ],
+    [
+      "numpy",
+      "==2.4.1+cu117",
+      ""
+    ],
+    [
+      "torch",
+      "",
+      ""
     ]
   ]
 }
