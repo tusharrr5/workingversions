@@ -29,4 +29,7 @@ runs:
           echo "::warning::The version results could not be reached, so nothing was checked."
           exit 0
         fi
+        if grep -q "no exact version" "$RUNNER_TEMP/versions.txt"; then
+          echo "::warning::Some libraries in $FILE have no exact version, so they were not checked. A lock file works best."
+        fi
         exit "$code"

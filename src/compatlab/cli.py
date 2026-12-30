@@ -100,6 +100,12 @@ def installed() -> str:
     return ""
 
 
+def decode(raw: bytes) -> str:
+    """Windows PowerShell writes `pip freeze > requirements.txt` as UTF-16."""
+    wide = raw.startswith((b"\xff\xfe", b"\xfe\xff"))
+    return raw.decode("utf-16" if wide else "utf-8-sig", errors="replace")
+
+
 def user_commands(argv: list[str]) -> int:
     from . import check
 
@@ -128,7 +134,7 @@ def user_commands(argv: list[str]) -> int:
 
     if options.file and options.file != "-":
         try:
-            text = Path(options.file).read_text(errors="replace")
+            text = decode(Path(options.file).read_bytes())
         except OSError as problem:
             parser.error(f"cannot read {options.file}: {problem.strerror}")
     elif options.command == "check" and not options.file:

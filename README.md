@@ -6,8 +6,8 @@ Which versions of AI libraries really work together? An agent installs them, run
 
 pip only checks what packages say about each other. That is often wrong, so versions can install cleanly and still
 crash on the first import. This project installs sets of AI libraries on a clean Linux machine every night, makes
-them do real work, and records what happens. When a set fails, an agent finds the release that caused it and proves
-the fix in a second clean install.
+them do real work, and records what happens. When a set fails, an agent searches for the release that caused it, and
+proves every fix in a second clean install.
 
 ## Use it
 

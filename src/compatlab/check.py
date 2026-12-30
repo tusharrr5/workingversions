@@ -21,8 +21,12 @@ NICKNAMES = {
     "hugging-face-hub": "huggingface-hub",
 }  # fmt: skip
 ORDER = ["breaks", "conflict", "fixable", "unknown", "works"]
-LINE = re.compile(r"""^\s*["']?([A-Za-z][\w.-]*)(?:\[[^\]]*\])?\s*===?\s*v?(\d[\w.+]*)""", re.M)
-LOCKED = re.compile(r'^name = "([\w.-]+)"\r?\nversion = "([^"]+)"', re.M)
+# Only plain letters and digits, so that Python and the website's JavaScript read the same things. [^\S\n] is a space
+# within one line: with \s, a text with thousands of empty lines would take minutes.
+LINE = re.compile(
+    r"""^[^\S\n]*["']?([A-Za-z][A-Za-z0-9_.-]*)(?:\[[^\]]*\])?\s*===?\s*v?([0-9][A-Za-z0-9_.+]*)""", re.M
+)  # fmt: skip
+LOCKED = re.compile(r'^name = "([A-Za-z0-9_.-]+)"\r?\nversion = "([^"]+)"', re.M)
 
 Fetch = Callable[[str], dict]
 
@@ -58,9 +62,9 @@ def read_versions(text: str, known: list[str]) -> dict[str, str]:
     """Versions from a requirements file, a lock file, `pip freeze`, `pip list` or a plain sentence."""
     found = {normal(name): version for name, version in [*LOCKED.findall(text), *LINE.findall(text)]}
     for name in [*known, *NICKNAMES]:
-        spelled = "[-_.\\s]?".join(map(re.escape, name.split("-")))
         near = re.search(
-            rf"(?<![\w.-]){spelled}(?:\[[^\]]*\])?(?:\s*={{1,3}}\s*|\s*[@:]\s*|\s+(?:version\s+)?)v?(\d+(?:\.\w+)*)",
+            rf"(?<![A-Za-z0-9_.-]){_spelled(name)}(?:\[[^\]]*\])?"
+            r"""(?:\s*={1,3}\s*(?:["']|\{version = ")?|\s*[@:]\s*|\s+(?:version\s+)?)v?([0-9]+(?:\.[A-Za-z0-9_]+)*)""",
             text, re.I,
         )  # fmt: skip
         if near and normal(name) not in found:
@@ -68,14 +72,36 @@ def read_versions(text: str, known: list[str]) -> dict[str, str]:
     return found
 
 
-def closest(version: str, tested: list[str]) -> str | None:
-    """The tested version that answers for this one: the same, or one from the same minor release."""
-    for match in (lambda t: _version(t) == _version(version), lambda t: _minor(t) == _minor(version)):
-        if hit := next(filter(match, tested), None):
-            return hit
-    if version.isdigit():
-        return max((t for t in tested if t.split(".")[0] == version), key=_version, default=None)
-    return None
+def _spelled(name: str) -> str:
+    return "[-_.\\s]?".join(map(re.escape, name.split("-")))
+
+
+def loose_names(text: str, known: list[str], pins: dict[str, str]) -> list[str]:
+    """Libraries that a list names without an exact version, so nobody can say which one gets installed."""
+    if LOCKED.search(text):
+        return []
+    lines = re.sub(r"(^|\s)#.*", r"\1", text)
+    entry = r"""(?:^[^\S\n]*(?:-[^\S\n]*)?|["'])%s(?:\[[^\]]*\])?[^\S\n]*(?:[<>~^!=@;,"']|$)"""
+    return [n for n in known if n not in pins and re.search(entry % _spelled(n), lines, re.M | re.I)]
+
+
+def closest(version: str, tested: list[str]) -> list[str]:
+    """The tested versions that can answer for this one: first the same, then others from its minor release."""
+    same = [t for t in tested if _version(t) == _version(version)]
+    near = [t for t in tested if _minor(t) == _minor(version)]
+    wide = [t for t in tested if version.isdigit() and t.split(".")[0] == version]
+    return list(dict.fromkeys([*same, *near, *sorted(wide, key=_version, reverse=True)]))
+
+
+def tested_versions(cells: dict, place: int) -> list[str]:
+    """Every version in the results of a pair, newest first. Place 0 is the first library and 1 the second."""
+    return sorted({key.split("|")[place] for key in cells}, key=_version, reverse=True)
+
+
+def find(cells: dict, a: str, b: str) -> str | None:
+    """The tested set that answers for these two versions."""
+    ours = closest(a, tested_versions(cells, 0)), closest(b, tested_versions(cells, 1))
+    return next((key for x in ours[0] for y in ours[1] if (key := f"{x}|{y}") in cells), None)
 
 
 def _satisfies(version: str, sign: str, limit: str) -> bool:
@@ -84,10 +110,13 @@ def _satisfies(version: str, sign: str, limit: str) -> bool:
 
 def settle(cell: dict, pins: dict[str, str]) -> dict:
     """A set that needs a pin is fine when the given versions already include that pin."""
-    rules = [re.match(r"([\w.-]+?)(==|<)(.+)$", rule) for rule in cell.get("fix") or []]
+    rules = [re.match(r"([\w.-]+?)(?:(==|<)(.+))?$", rule) for rule in cell.get("fix") or []]
     if cell["verdict"] != "fixable" or not rules or not all(rules):
         return cell
-    done = all((have := pins.get(normal(rule[1]))) and _satisfies(have, rule[2], rule[3]) for rule in rules)
+    done = all(
+        (have := pins.get(normal(name))) and (not sign or _satisfies(have, sign, limit))
+        for name, sign, limit in (rule.groups() for rule in rules)
+    )
     return {**cell, "verdict": "works", "fix": []} if done else cell
 
 
@@ -124,11 +153,12 @@ def check(text: str, get: Fetch = fetch) -> dict:
         if a not in pins or b not in pins:
             continue
         asked = {a: pins[a], b: pins[b]}
-        va, vb = closest(pins[a], index["libraries"][a]), closest(pins[b], index["libraries"][b])
-        cell = get(f"pairs/{a}--{b}.json")["cells"].get(f"{va}|{vb}") if va and vb else None
-        if cell is None:
+        cells = get(f"pairs/{a}--{b}.json")["cells"]
+        key = find(cells, pins[a], pins[b])
+        if key is None:
             missing.append(asked)
             continue
+        cell, (va, vb) = cells[key], key.split("|")
         kept = {
             key: cell[key]
             for key in ("verdict", "fix", "near", "causes", "step", "reason", "error", "tested")
@@ -137,7 +167,9 @@ def check(text: str, get: Fetch = fetch) -> dict:
         results.append({**settle(kept, pins), "asked": asked, "tested_versions": {a: va, b: vb},
                         "url": f"{SITE}/pairs/{a}-{b}/#{va}+{vb}"})  # fmt: skip
     results.sort(key=lambda result: ORDER.index(result["verdict"]))
-    return {"versions": pins, "results": results, "not_tested": missing, "updated": index.get("updated", "")}
+    loose = loose_names(text, list(index["libraries"]), pins)
+    return {"versions": pins, "results": results, "not_tested": missing, "no_exact_version": loose,
+            "updated": index.get("updated", "")}  # fmt: skip
 
 
 def remedy(fix: list[str]) -> str:
@@ -150,7 +182,9 @@ def remedy(fix: list[str]) -> str:
 
 def explain(text: str, get: Fetch = fetch) -> dict:
     """Known causes and fixes for the error in this text, plus a check of any versions in it."""
-    return {"errors": find_errors(text, get("errors.json")["errors"]), **check(text, get)}
+    report = check(text, get)
+    del report["no_exact_version"]  # an error names libraries without a version all the time
+    return {"errors": find_errors(text, get("errors.json")["errors"]), **report}
 
 
 def write_out(report: dict) -> str:
@@ -194,6 +228,9 @@ def write_out(report: dict) -> str:
         lines.append(f"ok      {len(fine)} other pairs work together")
     for asked in report["not_tested"]:
         lines.append(f"?       {' with '.join(f'{n} {v}' for n, v in asked.items())}: not tested yet")
+    if loose := report.get("no_exact_version"):
+        lines.append(f"?       {', '.join(loose)}: no exact version in this list, so not checked")
+        lines.append("        check a lock file or the output of pip freeze to see what you really get")
     if not lines:
         names = ", ".join(report["versions"]) or "none"
         lines.append(f"No tested pair in this list. Versions we could read: {names}.")

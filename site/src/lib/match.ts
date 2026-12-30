@@ -26,22 +26,42 @@ export function compare(a: string, b: string): number {
 }
 export const minor = (version: string) => version.split('+')[0].split('.').slice(0, 2).join('.');
 
+const spelled = (name: string) => name.split('-').join('[-_.\\s]?');
+
 /** Versions from a requirements file, `pip freeze`, `pip list` or a plain sentence. */
 export function readVersions(text: string, known: string[]): Pin[] {
   const found = new Map<string, string>();
   for (const [, name, version] of text.matchAll(/^name = "([\w.-]+)"\r?\nversion = "([^"]+)"/gm)) found.set(normal(name), version);
-  for (const [, name, version] of text.matchAll(/^\s*["']?([A-Za-z][\w.-]*)(?:\[[^\]]*\])?\s*===?\s*v?(\d[\w.+]*)/gm)) found.set(normal(name), version);
+  for (const [, name, version] of text.matchAll(/^[^\S\n]*["']?([A-Za-z][\w.-]*)(?:\[[^\]]*\])?\s*===?\s*v?(\d[\w.+]*)/gm)) found.set(normal(name), version);
   for (const name of [...known, ...Object.keys(NICKNAMES)]) {
-    const spelled = name.split('-').join('[-_.\\s]?');
-    const near = new RegExp(`(?<![\\w.-])${spelled}(?:\\[[^\\]]*\\])?(?:\\s*={1,3}\\s*|\\s*[@:]\\s*|\\s+(?:version\\s+)?)v?(\\d+(?:\\.\\w+)*)`, 'i').exec(text);
+    const near = new RegExp(`(?<![\\w.-])${spelled(name)}(?:\\[[^\\]]*\\])?(?:\\s*={1,3}\\s*(?:["']|\\{version = ")?|\\s*[@:]\\s*|\\s+(?:version\\s+)?)v?(\\d+(?:\\.\\w+)*)`, 'i').exec(text);
     if (near && !found.has(normal(name))) found.set(normal(name), near[1]);
   }
   return [...found].map(([name, version]) => ({ name, version }));
 }
 
-/** The tested version that answers for this one: the same version, or one from the same minor release. */
-export function closest(version: string, tested: string[]): string | undefined {
-  return tested.find((t) => compare(t, version) === 0) ?? tested.find((t) => minor(t) === minor(version)) ?? (/^\d+$/.test(version) ? [...tested].sort((x, y) => compare(y, x)).find((t) => t.split('.')[0] === version) : undefined);
+/** Libraries that a list names without an exact version, so nobody can say which one gets installed. */
+export function looseNames(text: string, known: string[], pins: Pin[]): string[] {
+  if (/^name = "[\w.-]+"\r?\nversion = "/m.test(text)) return [];
+  const lines = text.replace(/(^|\s)#.*/g, '$1');
+  // [^\S\n] is a space within one line: with \s, a text with thousands of empty lines would freeze the page.
+  const entry = (name: string) => new RegExp(`(?:^[^\\S\\n]*(?:-[^\\S\\n]*)?|["'])${spelled(name)}(?:\\[[^\\]]*\\])?[^\\S\\n]*(?:[<>~^!=@;,"']|$)`, 'im');
+  return known.filter((name) => !pins.some((pin) => pin.name === name) && entry(name).test(lines));
+}
+
+/** The tested versions that can answer for this one: first the same, then others from its minor release. */
+export function closest(version: string, tested: string[]): string[] {
+  const same = tested.filter((t) => compare(t, version) === 0);
+  const near = tested.filter((t) => minor(t) === minor(version));
+  const wide = tested.filter((t) => /^\d+$/.test(version) && t.split('.')[0] === version).sort((x, y) => compare(y, x));
+  return [...new Set([...same, ...near, ...wide])];
+}
+
+/** The tested set that answers for these two versions. */
+export function find(cells: Record<string, unknown>, a: string, b: string): string | undefined {
+  const tested = (place: number) => [...new Set(Object.keys(cells).map((key) => key.split('|')[place]))].sort((x, y) => compare(y, x));
+  const [ours, theirs] = [closest(a, tested(0)), closest(b, tested(1))];
+  return ours.flatMap((x) => theirs.map((y) => `${x}|${y}`)).find((key) => key in cells);
 }
 
 export function satisfies(version: string, rule: string): boolean {
@@ -50,26 +70,21 @@ export function satisfies(version: string, rule: string): boolean {
   return sign === '<' ? compare(version, limit) < 0 : compare(version, limit) === 0;
 }
 
-/** Pairs we can say something about, and the ones we have no test for. */
-export function plan(pins: Pin[], index: Index) {
+/** The pairs we test that are both in the list, with the versions it gives. */
+export function pairsIn(pins: Pin[], index: Index) {
   const has = new Map(pins.map((pin) => [pin.name, pin.version]));
-  const known: { a: string; b: string; key: string; asked: [string, string] }[] = [];
-  const missing: { a: string; b: string; asked: [string, string] }[] = [];
-  for (const { a, b } of index.pairs) {
-    if (!has.has(a) || !has.has(b)) continue;
-    const asked: [string, string] = [has.get(a)!, has.get(b)!];
-    const [va, vb] = [closest(asked[0], index.libraries[a]), closest(asked[1], index.libraries[b])];
-    if (va && vb) known.push({ a, b, key: `${va}|${vb}`, asked });
-    else missing.push({ a, b, asked });
-  }
-  return { known, missing };
+  return index.pairs.filter(({ a, b }) => has.has(a) && has.has(b)).map(({ a, b }) => ({ a, b, asked: [has.get(a)!, has.get(b)!] as [string, string] }));
 }
 
 /** A set that needs a pin is fine when the pasted versions already include that pin. */
 export function settle(result: Result, pins: Pin[]): Result {
   if (result.verdict !== 'fixable' || !result.fix?.length) return result;
   const has = new Map(pins.map((pin) => [pin.name, pin.version]));
-  const done = result.fix.every((rule) => { const version = has.get(normal(/^[\w.-]+?(?=[=<])/.exec(rule)?.[0] ?? '')); return version && satisfies(version, rule); });
+  const done = result.fix.every((rule) => {
+    const [, name = '', sign] = /^([\w.-]+?)(?:(==|<).+)?$/.exec(rule) ?? [];
+    const version = has.get(normal(name));
+    return Boolean(version) && (!sign || satisfies(version!, rule));
+  });
   return done ? { ...result, verdict: 'works', fix: [] } : result;
 }
 

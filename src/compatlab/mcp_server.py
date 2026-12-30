@@ -41,7 +41,8 @@ def explain_error(error: str) -> dict[str, Any]:
 def compatible_versions(library: str, version: str, other: str) -> dict[str, Any]:
     """List the versions of `other` that work with one version of `library`, newest first.
 
-    Example: library="torch", version="2.4.1", other="transformers".
+    Example: library="torch", version="2.4.1", other="transformers". If we did not test exactly that version, the
+    answer comes from the same minor release.
     """
     index = check.fetch("index.json")
     library, other = check.normal(library), check.normal(other)
@@ -49,13 +50,15 @@ def compatible_versions(library: str, version: str, other: str) -> dict[str, Any
     if pair is None:
         partners = sorted({p["b"] if p["a"] == library else p["a"] for p in index["pairs"] if library in p.values()})
         return {"error": f"{library} and {other} are not tested together", "tested_with": partners}
-    tested = check.closest(version, index["libraries"][library])
-    if tested is None:
-        return {"error": f"{library} {version} is not tested", "tested_versions": index["libraries"][library]}
     cells = check.fetch(f"pairs/{pair['a']}--{pair['b']}.json")["cells"]
-    answer = {"library": library, "version": tested, "other": other, "works": [], "works_with_pins": {}, "avoid": []}
-    for candidate in index["libraries"][other]:
-        cell = cells.get(f"{tested}|{candidate}" if pair["a"] == library else f"{candidate}|{tested}")
+    ours, theirs = (check.tested_versions(cells, place) for place in ((0, 1) if pair["a"] == library else (1, 0)))
+    tested = check.closest(version, ours)
+    if not tested:
+        return {"error": f"{library} {version} is not tested with {other}", "tested_versions": ours}
+    answer = {"library": library, "version": tested[0], "other": other, "works": [], "works_with_pins": {}, "avoid": []}
+    for candidate in theirs:
+        keys = (f"{one}|{candidate}" if pair["a"] == library else f"{candidate}|{one}" for one in tested)
+        cell = next((cells[key] for key in keys if key in cells), None)
         if cell and cell["verdict"] == "works":
             answer["works"].append(candidate)
         elif cell and cell["verdict"] == "fixable" and cell.get("fix"):

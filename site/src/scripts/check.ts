@@ -1,5 +1,5 @@
 /** The checker on the home page and the clickable grids. */
-import { findErrors, plan, readVersions, remedy, settle, type Index, type KnownError, type Pin, type Result } from '../lib/match.ts';
+import { find, findErrors, looseNames, pairsIn, readVersions, remedy, settle, type Index, type KnownError, type Pin, type Result } from '../lib/match.ts';
 import { names, order } from '../lib/words.ts';
 
 const { base = '', repo = '', build = '' } = document.body.dataset;
@@ -84,13 +84,18 @@ async function check(text: string): Promise<HTMLElement[]> {
       error.fix.length > 0 && command(`uv pip install ${error.fix.map((p) => `"${p}"`).join(' ')}`),
       el('p', {}, el('a', { href: `${base}/errors/${error.slug}/` }, 'See which versions cause it'))));
   }
-  const { known, missing } = plan(pins, index);
-  const shown = await Promise.all(known.map(async ({ a, b, key, asked }) => {
-    const cell = (await get<{ cells: Record<string, Result> }>(`pairs/${a}--${b}.json`)).cells[key];
-    const [va, vb] = key.split('|');
-    return cell ? { a, b, va, vb, asked, result: settle(cell, pins) } : undefined;
+  const found: Shown[] = [];
+  const missing: { a: string; b: string; asked: [string, string] }[] = [];
+  await Promise.all(pairsIn(pins, index).map(async ({ a, b, asked }) => {
+    const { cells } = await get<{ cells: Record<string, Result> }>(`pairs/${a}--${b}.json`);
+    const key = find(cells, ...asked);
+    const [va, vb] = key?.split('|') ?? [];
+    if (key) found.push({ a, b, va, vb, asked, result: settle(cells[key], pins) });
+    else missing.push({ a, b, asked });
   }));
-  const found = shown.filter((item) => item !== undefined).sort((x, y) => order.indexOf(x.result.verdict) - order.indexOf(y.result.verdict));
+  const place = (item: { a: string; b: string }) => index.pairs.findIndex(({ a, b }) => a === item.a && b === item.b);
+  found.sort((x, y) => order.indexOf(x.result.verdict) - order.indexOf(y.result.verdict) || place(x) - place(y));
+  missing.sort((x, y) => place(x) - place(y));
   const fine = found.filter((item) => item.result.verdict === 'works');
   cards.push(...found.filter((item) => item.result.verdict !== 'works' || found.length < 3).map(answer));
   if (found.length >= 3 && fine.length) {
@@ -100,6 +105,8 @@ async function check(text: string): Promise<HTMLElement[]> {
   for (const { a, b, asked } of missing.slice(0, 2)) {
     cards.push(note(`We have not tested ${a} ${asked[0]} with ${b} ${asked[1]}`, el('p', {}, 'Ask for it and the agent will run it and reply on GitHub, usually within a few minutes.'), el('p', {}, el('a', { href: request(a, asked[0], b, asked[1]) }, 'Ask for this test'))));
   }
+  const loose = looksLikeError ? [] : looseNames(text, Object.keys(index.libraries), pins);
+  if (loose.length) cards.push(note(`No exact version for ${loose.join(', ')}`, el('p', {}, 'Your list gives a range or no version there, so we did not check it. Paste the output of pip freeze to check what you really have.')));
   if (!cards.length) {
     cards.push(pins.length ? note('We need two libraries that we test together', el('p', {}, `We read ${pins.map((p) => `${p.name} ${p.version}`).join(', ')}. Add another library, such as torch or transformers.`), el('p', {}, el('a', { href: `${base}/pairs/` }, 'See every pair we test')))
       : note(looksLikeError ? 'We have not seen this error in our tests' : 'We could not find any versions in that', el('p', {}, looksLikeError ? 'Paste your versions as well, from pip freeze, and we can check those.' : 'Try something like "transformers 4.44.2, huggingface-hub 2.8.0", or paste your requirements file.')));

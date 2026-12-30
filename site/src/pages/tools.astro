@@ -24,7 +24,7 @@ const files = [
   <h2>Command line</h2>
   <p>With <a href="https://docs.astral.sh/uv/">uv</a> installed, there is nothing else to set up. Leave out the file name to check what is installed in the current project.</p>
   <Command text={`${run} check requirements.txt`} />
-  <p>It reads requirements files, uv.lock, poetry.lock and pip freeze. It exits with an error when a pair is known to fail, so it works in scripts. Add <code>--json</code> for output a program can read.</p>
+  <p>It reads requirements files, uv.lock, poetry.lock and pip freeze. It checks exact versions, so a lock file works best: a line like <code>torch&gt;=2.4</code> does not say what you get, and it tells you when that happens. It exits with an error when a pair is known to fail, so it works in scripts. Add <code>--json</code> for output a program can read.</p>
   <p>Stuck on an error? Pipe it in:</p>
   <Command text={`python app.py 2>&1 | ${run} explain -`} />
 

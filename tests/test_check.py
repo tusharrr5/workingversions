@@ -2,6 +2,7 @@
 
 import io
 import json
+import time
 import urllib.request
 from pathlib import Path
 
@@ -23,6 +24,17 @@ def test_reads_versions(text, expected):
 @pytest.mark.parametrize(("version", "tested", "expected"), CASES["closest"])
 def test_closest_version(version, tested, expected):
     assert check.closest(version, tested) == expected
+
+
+@pytest.mark.parametrize(("cells", "a", "b", "expected"), CASES["find"])
+def test_finds_the_set_that_answers(cells, a, b, expected):
+    assert check.find(dict.fromkeys(cells, {}), a, b) == expected
+
+
+@pytest.mark.parametrize(("text", "expected"), CASES["loose"])
+def test_names_without_an_exact_version(text, expected):
+    found = check.loose_names(text, KNOWN, check.read_versions(text, KNOWN))
+    assert sorted(found) == sorted(expected)
 
 
 @pytest.mark.parametrize(("fix", "pins", "verdict"), CASES["settle"])
@@ -76,6 +88,27 @@ def test_check_passes_quietly_when_all_is_well(api, monkeypatch, capsys):
     assert code == 0 and json.loads(out)["not_tested"] == [{"transformers": "9.9", "torch": "2.4.1"}]
 
 
+def test_a_long_empty_text_is_read_quickly():
+    text = "\n" * 50_000 + "torch==2.4.1\ntransformers>=4\n" + " " * 50_000
+    started = time.monotonic()
+    pins = check.read_versions(text, KNOWN)
+    assert (pins, check.loose_names(text, KNOWN, pins)) == ({"torch": "2.4.1"}, ["transformers"])
+    assert time.monotonic() - started < 5
+
+
+def test_check_says_when_a_list_has_no_exact_versions(api, monkeypatch, capsys):
+    code, out = run(monkeypatch, capsys, ["check", "-"], "transformers>=4.44\ntorch\nopenai==1.40.1\nhttpx==0.27.0\n")
+    assert code == 0 and "?       transformers, torch: no exact version in this list, so not checked" in out
+
+
+def test_reads_files_written_by_windows(api, monkeypatch, capsys, tmp_path):
+    file = tmp_path / "requirements.txt"
+    for encoding in ("utf-16", "utf-8-sig"):  # what PowerShell 5 and Notepad write
+        file.write_bytes("transformers==4.44.2\r\ntorch==2.4.1\r\n".encode(encoding))
+        code, out = run(monkeypatch, capsys, ["check", str(file)])
+        assert (code, out) == (0, "ok      transformers 4.44.2 with torch 2.4.1\n")
+
+
 def test_explain(api, monkeypatch, capsys):
     code, out = run(monkeypatch, capsys, ["explain", "-"], CASES["errors"][0][0])
     assert code == 0 and "Fix: pin httpx<0.28" in out
@@ -97,6 +130,11 @@ def test_mcp_tools(api):
                 "compatible_versions", {"library": "httpx", "version": "0.29", "other": "OpenAI"}
             )
             assert fits.structured_content["works_with_pins"] == {"1.40.1": ["httpx<0.28"]}
+            # 0.27.2 is a version we know, but only from another pair.
+            none = await agent.call_tool(
+                "compatible_versions", {"library": "httpx", "version": "0.27.2", "other": "openai"}
+            )
+            assert none.structured_content["tested_versions"] == ["0.29.0"]
 
     anyio.run(talk)
 

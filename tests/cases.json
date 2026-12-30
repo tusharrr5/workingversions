@@ -100,6 +100,24 @@
     [
       "hello",
       {}
+    ],
+    [
+      "[tool.poetry.dependencies]\ntransformers = \"^4.44\"\nopenai = \"1.40.0\"\nhttpx = {version = \"0.27.2\", extras = [\"http2\"]}\n",
+      {
+        "openai": "1.40.0",
+        "httpx": "0.27.2"
+      }
+    ],
+    [
+      "torch 2.4.1\r\nopenai==1.40.0\r\n",
+      {
+        "torch": "2.4.1",
+        "openai": "1.40.0"
+      }
+    ],
+    [
+      "torch==२.४",
+      {}
     ]
   ],
   "closest": [
@@ -109,7 +127,9 @@
         "5.27.1",
         "4.44.2"
       ],
-      "4.44.2"
+      [
+        "4.44.2"
+      ]
     ],
     [
       "2.4.0",
@@ -117,21 +137,25 @@
         "2.16.0",
         "2.4.1"
       ],
-      "2.4.1"
+      [
+        "2.4.1"
+      ]
     ],
     [
       "2.4.1+cu121",
       [
         "2.4.1"
       ],
-      "2.4.1"
+      [
+        "2.4.1"
+      ]
     ],
     [
       "2.40.1",
       [
         "2.4.1"
       ],
-      null
+      []
     ],
     [
       "4",
@@ -140,21 +164,39 @@
         "4.44.2",
         "4.9.0"
       ],
-      "4.44.2"
+      [
+        "4.44.2",
+        "4.9.0"
+      ]
     ],
     [
       "9.9",
       [
         "5.27.1"
       ],
-      null
+      []
     ],
     [
       "1.0",
       [
         "1.0.0"
       ],
-      "1.0.0"
+      [
+        "1.0.0"
+      ]
+    ],
+    [
+      "2.4.0",
+      [
+        "2.4.3",
+        "2.4.0",
+        "2.4.1"
+      ],
+      [
+        "2.4.0",
+        "2.4.3",
+        "2.4.1"
+      ]
     ]
   ],
   "settle": [
@@ -202,6 +244,36 @@
         "httpx": "0.27.2"
       },
       "fixable"
+    ],
+    [
+      [
+        "six",
+        "httpx<0.28"
+      ],
+      {
+        "six": "1.17.0",
+        "httpx": "0.27.2"
+      },
+      "works"
+    ],
+    [
+      [
+        "six",
+        "httpx<0.28"
+      ],
+      {
+        "httpx": "0.27.2"
+      },
+      "fixable"
+    ],
+    [
+      [
+        "setuptools<81"
+      ],
+      {
+        "setuptools": "80.9.0"
+      },
+      "works"
     ]
   ],
   "known": [
@@ -360,6 +432,112 @@
     [
       [],
       "change one of the two versions"
+    ]
+  ],
+  "find": [
+    [
+      [
+        "1.40.1|0.27.2",
+        "1.40.1|0.28.1"
+      ],
+      "1.40.0",
+      "0.28.0",
+      "1.40.1|0.28.1"
+    ],
+    [
+      [
+        "4.44.2|1.0.1",
+        "4.44.2|1.0.3",
+        "4.50.0|1.0.1"
+      ],
+      "4.50.0",
+      "1.0.3",
+      "4.50.0|1.0.1"
+    ],
+    [
+      [
+        "4.44.2|1.0.1",
+        "4.44.2|1.0.3",
+        "4.50.0|1.0.1"
+      ],
+      "4.44.2",
+      "1.0.3",
+      "4.44.2|1.0.3"
+    ],
+    [
+      [
+        "4.44.2|1.0.1",
+        "4.9.0|1.0.1"
+      ],
+      "4",
+      "1",
+      "4.44.2|1.0.1"
+    ],
+    [
+      [
+        "4.44.2|1.0.1"
+      ],
+      "9.9",
+      "1.0.1",
+      null
+    ],
+    [
+      [],
+      "4.44.2",
+      "1.0.1",
+      null
+    ]
+  ],
+  "loose": [
+    [
+      "transformers>=4.44,<5\ntorch==2.4.1\nhttpx ~= 0.27\nnumpy<3\n",
+      [
+        "transformers",
+        "httpx"
+      ]
+    ],
+    [
+      "transformers\ntorch  # any\nopenai[realtime]\n",
+      [
+        "transformers",
+        "torch",
+        "openai"
+      ]
+    ],
+    [
+      "dependencies = [\"transformers>=4.44\", 'torch', \"openai==1.40.0\"]",
+      [
+        "transformers",
+        "torch"
+      ]
+    ],
+    [
+      "[tool.poetry.dependencies]\ntransformers = \"^4.44\"\nopenai = \"1.40.0\"\n",
+      [
+        "transformers"
+      ]
+    ],
+    [
+      "torch @ file:///tmp/torch-2.4.1.whl\n- pytorch-lightning\n",
+      [
+        "torch"
+      ]
+    ],
+    [
+      "does transformers work with torch 2.4?",
+      []
+    ],
+    [
+      "torch==2.4.1\n    # via transformers\nlangchain-openai==1.4.0\n",
+      []
+    ],
+    [
+      "[[package]]\nname = \"openai\"\nversion = \"1.40.0\"\n[package.optional-dependencies]\ntorch = [\n",
+      []
+    ],
+    [
+      "Package Version\ntorch 2.4.1\n",
+      []
     ]
   ]
 }
