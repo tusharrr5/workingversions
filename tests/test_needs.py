@@ -69,6 +69,24 @@ def test_reads_every_release_once_and_only_new_ones_the_next_time(tmp_path):
     assert text.index('"1.9"') < text.index('"1.10"')
 
 
+def test_keeps_what_both_ask_from_a_third_package(tmp_path):
+    asks = {
+        "x": ["pydantic>=1,<2", "numpy>=1.20"],
+        "y": ["pydantic<3,>=2", "x"],
+        "z": ["numpy; extra == 'more'"],
+    }
+    shelf = Shelf(x=["1.0"], y=["2.0"], z=["5.0"])
+    needs.refresh(CATALOG, tmp_path, shelf, lambda name, version: asks[name])
+    published = json.loads((tmp_path / "needs" / "x--y.json").read_text())
+    assert published["through"] == {"pydantic": {"x": {"1.0": ">=1,<2"}, "y": {"2.0": ">=2,<3"}}}
+    assert "through" not in json.loads((tmp_path / "needs" / "x--z.json").read_text())
+    shelf.known["y"] = ["2.0", "2.1"]
+    asks["y"] = ["pydantic"]
+    assert needs.refresh(CATALOG, tmp_path, shelf, lambda name, version: asks[name]) == 1
+    published = json.loads((tmp_path / "needs" / "x--y.json").read_text())
+    assert published["y"] == {"2.0": "", "2.1": ""} and published["through"]["pydantic"]["y"] == {"2.0": ">=2,<3"}
+
+
 def test_what_could_not_be_read_stays_unknown(tmp_path):
     shelf = Shelf(x=["1.0", "1.1"], y=["2.0"], z=["5.0"])
     needs.refresh(CATALOG, tmp_path, shelf, lambda name, version: None if version == "1.0" else ["y==1.0rc1"])

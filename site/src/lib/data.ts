@@ -1,7 +1,7 @@
 /** Everything the pages show, read from the test results at build time. */
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { compare, minor, minors, pythonLines, SYSTEMS, type Needs, type Python, type Verdict } from './match.ts';
+import { clash, compare, minor, minors, pythonLines, SYSTEMS, type Needs, type Python, type Verdict } from './match.ts';
 
 const root = join(process.cwd(), '..');
 function read<T>(path: string, fallback: T): T {
@@ -35,13 +35,23 @@ export const pairs: Pair[] = catalog.pairs
 /** What each release of a library asks for from the other library of the pair. */
 export const needsOf = (name: string) => read(`data/needs/${name}.json`, {} as Needs);
 /** The same for a table: newest first, with releases that ask for the same thing in one row. */
-export function asks(name: string, library: string) {
+export function asks(name: string, library: string, third?: string) {
   const rows: { from: string; to: string; rule: string }[] = [];
-  for (const [version, rule] of Object.entries(needsOf(name)[library] ?? {})) {
+  const needs = third ? needsOf(name).through![third] : needsOf(name);
+  for (const [version, rule] of Object.entries(needs[library] ?? {})) {
     if (rows[0]?.rule === rule) rows[0].to = version;
     else rows.unshift({ from: version, to: version, rule });
   }
   return rows.some((row) => row.rule) ? rows : [];
+}
+/** The packages that often keep the two libraries of a pair apart, because each wants its own version of them. */
+export function between({ name, a, b }: Pair) {
+  const rules = (third: string, library: string) => Object.values(needsOf(name).through![third][library]);
+  return Object.keys(needsOf(name).through ?? {}).filter((third) => {
+    const [ours, theirs] = [rules(third, a), rules(third, b)];
+    const clashes = ours.reduce((sum, x) => sum + theirs.filter((y) => clash(x, y)).length, 0);
+    return clashes > 0.2 * ours.length * theirs.length;
+  });
 }
 /** Every final release of a library, oldest first, with the Python versions per system that it has files for. */
 export const pythonsOf = (library: string) => read(`data/pythons/${library}.json`, { releases: {} as Record<string, Python> }).releases;

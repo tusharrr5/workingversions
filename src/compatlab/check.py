@@ -219,33 +219,67 @@ def allows(version: str, rule: str) -> bool | None:
     return True if all(map(all, fits)) else None if all(map(any, fits)) else False
 
 
-def _refuses(needs: dict, owner: str, version: str, other: str) -> bool:
-    """Whether this release itself asks for another version of the other library."""
-    rule = needs.get(owner, {}).get(version)
-    return bool(rule) and allows(other, rule) is False
+@cache
+def clash(*rules: str) -> bool:
+    """Whether no version fits all of these rules, such as >=1,<2 and >=2."""
+    both = ",".join(rules)
+    starts = ["0", *re.findall(r"(?:>=|==|>)([0-9.]+)", both)]
+    # If any version fits, then one of the lower limits does, or the first version after it.
+    return all(allows(start + end, both) is False for start in starts for end in (".0.0", ".0.0.0.1"))
+
+
+def _forbids(needs: dict, versions: dict[str, str]) -> tuple[list[str], str]:
+    """The packages whose own rules forbid this set, and the reason."""
+    a, b = versions
+    rules = {name: needs.get(name, {}).get(version) for name, version in versions.items()}
+    owners = [name for name, other in ((a, b), (b, a)) if rules[name] and allows(versions[other], rules[name]) is False]
+    if owners:
+        return owners, f"{owners[0]} {versions[owners[0]]} needs {b if owners[0] == a else a}{rules[owners[0]]}."
+    for third, wanted in needs.get("through", {}).items():
+        x, y = (wanted.get(name, {}).get(version) for name, version in versions.items())
+        if x and y and clash(x, y):
+            return [a, b], f"{a} {versions[a]} needs {third}{x} but {b} {versions[b]} needs {third}{y}."
+    return [], ""
+
+
+def _swap(cells: dict, asked: dict[str, str], owners: list[str]) -> dict[str, str]:
+    """The closest version of the other library that passed our test with one of these."""
+    for owner in owners:
+        place = [*asked].index(owner)
+        other = [*asked][1 - place]
+        rows = [key.split("|") for key, cell in cells.items() if cell["verdict"] == "works"]
+        works = sorted((row[1 - place] for row in rows if row[place] == asked[owner]), key=_version)
+        newer = [version for version in works if _version(version) > _version(asked[other])]
+        if works:
+            return {other: (newer or works[-1:])[0]}
+    return {}
+
+
+def _allowed(needs: dict, asked: dict[str, str], owners: list[str]) -> dict[str, str]:
+    """The newest version of the other library that the packages themselves allow with each of these."""
+    found = {}
+    for other in (name for owner in owners for name in asked if name != owner):
+        newest_first = sorted(needs.get(other, {}), key=_version, reverse=True)
+        fits = (version for version in newest_first if not _forbids(needs, {**asked, other: version})[0])
+        if version := next(fits, None):
+            found[other] = version
+    return found
 
 
 def look_up(cells: dict, asked: dict[str, str], needs: dict) -> dict:
     """The tested set that answers for two versions, the package rule that forbids them, or what is around them."""
-    a, b = asked
     plain = {name: version.split("+")[0] for name, version in asked.items()}
     exact = "|".join(plain.values())
-    for owner, other in ((a, b), (b, a)):
-        if exact not in cells and _refuses(needs, owner, plain[owner], plain[other]):
-            place = 0 if owner == a else 1
-            row = sorted((key.split("|") for key, cell in cells.items() if cell["verdict"] == "works"),
-                         key=lambda key: _version(key[1 - place]))  # fmt: skip
-            works = [key[1 - place] for key in row if key[place] == plain[owner]]
-            newer = [version for version in works if _version(version) > _version(plain[other])]
-            near = {other: (newer or works[-1:])[0]} if works else {}
-            reason = f"{owner} {plain[owner]} needs {other}{needs[owner][plain[owner]]}."
-            return {"refused": {"verdict": "conflict", "reason": reason, "near": near}}
+    owners, reason = _forbids(needs, plain)
+    if owners and exact not in cells:
+        near = _swap(cells, plain, owners)
+        fits = None if near else _allowed(needs, plain, owners)
+        return {"refused": {"verdict": "conflict", "reason": reason, "near": near, **({"fits": fits} if fits else {})}}
     # A test that stopped at the rule of one release says nothing about another release whose own rule we know.
     beside = set()
     for key in (key for key, cell in cells.items() if cell["verdict"] == "conflict" and key != exact):
-        there = dict(zip(asked, key.split("|"), strict=True))
-        stopped = [owner for owner, other in ((a, b), (b, a)) if _refuses(needs, owner, there[owner], there[other])]
-        if stopped and all(plain[owner] in needs[owner] for owner in stopped):
+        stopped, _ = _forbids(needs, dict(zip(asked, key.split("|"), strict=True)))
+        if stopped and all(plain[owner] in needs.get(owner, {}) for owner in stopped):
             beside.add(key)
     key = find({key: cell for key, cell in cells.items() if key not in beside}, *asked.values())
     return {"key": key} if key else {"around": around(cells, asked, beside)}
@@ -446,10 +480,15 @@ def write_out(report: dict) -> str:
         for name, version in near.items():
             kept = " ".join(f"{other} {v}" for other, v in asked.items() if other != name)
             lines.append(f"        works: {name} {version} with {kept}")
+        for name, version in (result.get("fits") or {}).items():
+            kept = " ".join(f"{other} {v}" for other, v in asked.items() if other != name)
+            lines.append(f"        fits their rules, but we did not run it: {name} {version} with {kept}")
         if result["verdict"] != "works":
             lines.append(f"        {result['url']}")
     if len(fine) > 3:
         lines.append(f"ok      {len(fine)} other pairs work together")
+        if close := sum(result["asked"] != result["tested_versions"] for result in fine):
+            lines.append(f"        for {close} of them we ran a close version and not exactly yours")
     for untested in report["not_tested"]:
         name, near = " with ".join(f"{n} {v}" for n, v in untested["asked"].items()), untested["around"]
         if not near:

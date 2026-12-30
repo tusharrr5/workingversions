@@ -127,6 +127,11 @@ def test_writes_python_versions_in_words(spans, expected):
     assert check.in_words(spans) == expected
 
 
+@pytest.mark.parametrize(("rules", "expected"), CASES["clash"])
+def test_knows_when_no_version_fits_two_rules(rules, expected):
+    assert check.clash(*rules) is expected and check.clash(*reversed(rules)) is expected
+
+
 @pytest.mark.parametrize(("about", "cells", "needs", "asked", "expected"), CASES["lookup"])
 def test_looks_up_two_versions(about, cells, needs, asked, expected):
     assert check.look_up(cells, asked, needs) == expected, about

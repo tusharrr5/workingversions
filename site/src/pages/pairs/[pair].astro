@@ -2,7 +2,7 @@
 import Base from '../../layouts/Base.astro';
 import Command from '../../components/Command.astro';
 import Grid from '../../components/Grid.astro';
-import { absolute, asks, axes, brand, day, good, headline, link, number, pairs, publicPin, ranges, seen, stepsOf, title, type Pair } from '../../lib/data.ts';
+import { absolute, asks, axes, between, brand, day, good, headline, link, number, pairs, publicPin, ranges, seen, stepsOf, title, type Pair } from '../../lib/data.ts';
 import { remedy } from '../../lib/match.ts';
 import { cut, install, list, tally } from '../../lib/words.ts';
 
@@ -21,7 +21,9 @@ const related = pairs.filter((other) => other !== pair && [other.a, other.b].som
 const path = `/pairs/${pair.slug}/`;
 const last = cells.reduce((d, cell) => (cell.tested > d ? cell.tested : d), '');
 const steps = stepsOf(pair.probe);
-const rules = [[a, b], [b, a]].map(([one, other]) => ({ one, other, rows: asks(pair.name, one) })).filter(({ rows }) => rows.length);
+const direct = [[a, b], [b, a]].map(([one, other]) => ({ one, other, rows: asks(pair.name, one) })).filter(({ rows }) => rows.length);
+const thirds = direct.length ? [] : between(pair);
+const rules = [...direct, ...thirds.flatMap((other) => [a, b].map((one) => ({ one, other, rows: asks(pair.name, one, other) })))];
 const bad = (x: string, y: string) => { const cell = at(x, y); return Boolean(cell && (cell.verdict === 'breaks' || cell.verdict === 'conflict')); };
 const description = cut(`Which ${a} version works with which ${b} version? ${number(cells.length)} combinations installed and run${newest ? `. Newest working set: ${a} ${newest.x} with ${b} ${newest.y}` : ''}.`, 158);
 const schema = [{
@@ -63,7 +65,7 @@ const schema = [{
   {rules.map(({ one, other, rows }) => (
     <section>
       <h2>Which {other} each {one} release asks for</h2>
-      <p>This is what the packages themselves say on PyPI, for Python 3.12 on Linux. An installer refuses every other version, so start here and then look above for what passes a test.</p>
+      <p>{thirds.includes(other) ? `${a} and ${b} share one ${other}, so both have to accept it. If no version fits both, the installer refuses the set.` : 'This is what the packages themselves say on PyPI, for Python 3.12 on Linux. An installer refuses every other version, so start here and then look above for what passes a test.'}</p>
       {[rows.slice(0, 12), rows.slice(12)].filter((part) => part.length).map((part, older) => {
         const table = <table class="table stack">
           <thead><tr><th scope="col">{one}</th><th scope="col">Asks for</th></tr></thead>

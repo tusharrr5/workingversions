@@ -55,7 +55,7 @@ const proven = allCells.filter((cell) => cell.verdict === 'fixable' && cell.fix?
   </ul>
 
   <h2>Versions we have not tested</h2>
-  <p>First comes what the packages themselves ask for. We read that from PyPI for every release, tested or not. torchvision 0.19.1 asks for exactly torch 2.4.1, so with torch 2.4.0 the answer is "{names.conflict}".{guesses.rule.all > 0 && ` Where we also ran the install, it agreed ${number(guesses.rule.right)} of ${number(guesses.rule.all)} times.`}</p>
+  <p>First comes what the packages themselves ask for. We read that from PyPI for every release, tested or not. torchvision 0.19.1 asks for exactly torch 2.4.1, so with torch 2.4.0 the answer is "{names.conflict}". Two packages can also clash over a third one: langchain 0.3 and langchain-openai 1.0 need different releases of langchain-core.{guesses.rule.all > 0 && ` Where we also ran the install, it agreed ${number(guesses.rule.right)} of ${number(guesses.rule.all)} times.`}</p>
   <p>If they allow your set, the checker uses the closest test from the same minor release and says so. For a version between two that we tested, it looks at the sets on all sides. If they agree, it tells you what probably happens. If they do not, it makes no guess.</p>
   {guesses.works.all >= 100 && guesses.breaks.all >= 100 && <p>We measure how good those guesses are, by hiding every tested version once and comparing the guess with the real result. "Probably works" was right {rate(guesses.works)}, and "probably fails" {rate(guesses.breaks)}. You can always ask for a real test.</p>}
 

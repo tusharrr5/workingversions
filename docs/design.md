@@ -65,6 +65,9 @@ each other and forget to ask for what they need. Every fix and every release it 
 Every release says in its own metadata which versions of other packages it accepts. `needs.py` reads that from PyPI for
 all releases of all libraries, once per release, and the checker uses it before anything else: a set that a package
 itself forbids is "Will not install", and a test that stopped at the rule of one release says nothing about another.
+The same goes for a third package that both use: langchain 0.3 and langchain-openai 1.0 want different releases of
+langchain-core, so no installer takes the two. If we have no tested set to offer instead, the checker names the newest
+release that the rules allow, and says that nobody ran it.
 
 A release also has files only for some Python versions and systems. `pythons.py` reads the names of those files from
 PyPI for every release, so that "No matching distribution found" gets an answer too: which Python to use, or which

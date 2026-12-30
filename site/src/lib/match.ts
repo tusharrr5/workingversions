@@ -2,7 +2,7 @@
 
 export type Verdict = 'works' | 'fixable' | 'breaks' | 'conflict' | 'unknown';
 export interface Pin { name: string; version: string }
-export interface Result { verdict: Verdict; fix?: string[]; error?: string; reason?: string; step?: string; tested: string; near?: Record<string, string>; causes?: { package: string; first_bad: string; released: string; started?: boolean }[] }
+export interface Result { verdict: Verdict; fix?: string[]; error?: string; reason?: string; step?: string; tested: string; near?: Record<string, string>; /** Versions that the packages allow, but that nobody ran together. */ fits?: Record<string, string>; causes?: { package: string; first_bad: string; released: string; started?: boolean }[] }
 export interface Index { libraries: Record<string, string[]>; pairs: { a: string; b: string }[] }
 export interface KnownError { slug: string; message: string; fix: string[]; started_with?: string[] }
 
@@ -171,34 +171,74 @@ export function allows(version: string, rule: string): boolean | undefined {
 }
 
 export type Asked = Record<string, string>;
-/** What each release of a library asks for from the other library of the pair. Empty text for nothing. */
-export type Needs = Record<string, Record<string, string>>;
+type Rules = Record<string, Record<string, string>>;
+/** What each release asks for from the other library of the pair, and in "through" from packages that both use. Empty text for nothing. */
+export type Needs = Rules & { through?: Record<string, Rules> };
 export type Tested = Pick<Result, 'verdict' | 'fix'>;
 
-/** Whether this release itself asks for another version of the other library. */
-function refuses(needs: Needs, owner: string, version: string, other: string): boolean {
-  const rule = needs[owner]?.[version];
-  return Boolean(rule) && allows(other, rule) === false;
+const known = new Map<string, boolean>();
+/** Whether no version fits all of these rules, such as >=1,<2 and >=2. */
+export function clash(...rules: string[]): boolean {
+  const both = rules.join(',');
+  if (!known.has(both)) {
+    const starts = ['0', ...[...both.matchAll(/(?:>=|==|>)([0-9.]+)/g)].map((limit) => limit[1])];
+    // If any version fits, then one of the lower limits does, or the first version after it.
+    known.set(both, starts.every((start) => ['.0.0', '.0.0.0.1'].every((end) => allows(start + end, both) === false)));
+  }
+  return known.get(both)!;
+}
+
+/** The packages whose own rules forbid this set, and the reason. */
+function forbids(needs: Needs, versions: Asked): { owners: string[]; reason: string } {
+  const [a, b] = Object.keys(versions);
+  const rule = (name: string) => needs[name]?.[versions[name]];
+  const owners = [[a, b], [b, a]].filter(([name, other]) => rule(name) && allows(versions[other], rule(name)) === false).map(([name]) => name);
+  if (owners.length) return { owners, reason: `${owners[0]} ${versions[owners[0]]} needs ${owners[0] === a ? b : a}${rule(owners[0])}.` };
+  for (const [third, wanted] of Object.entries<Rules>(needs.through ?? {})) {
+    const [x, y] = [a, b].map((name) => wanted[name]?.[versions[name]]);
+    if (x && y && clash(x, y)) return { owners: [a, b], reason: `${a} ${versions[a]} needs ${third}${x} but ${b} ${versions[b]} needs ${third}${y}.` };
+  }
+  return { owners: [], reason: '' };
+}
+
+/** The closest version of the other library that passed our test with one of these. */
+function swap(cells: Record<string, Tested>, asked: Asked, owners: string[]): Asked {
+  for (const owner of owners) {
+    const place = Object.keys(asked).indexOf(owner);
+    const other = Object.keys(asked)[1 - place];
+    const works = Object.keys(cells).filter((key) => cells[key].verdict === 'works').map((key) => key.split('|')).filter((key) => key[place] === asked[owner]).map((key) => key[1 - place]).sort(compare);
+    if (works.length) return { [other]: works.find((version) => compare(version, asked[other]) > 0) ?? works[works.length - 1] };
+  }
+  return {};
+}
+
+/** The newest version of the other library that the packages themselves allow with each of these. */
+function allowed(needs: Needs, asked: Asked, owners: string[]): Asked {
+  const found: Asked = {};
+  for (const other of owners.flatMap((owner) => Object.keys(asked).filter((name) => name !== owner))) {
+    const newest = Object.keys(needs[other] ?? {}).sort(compare).reverse().find((version) => !forbids(needs, { ...asked, [other]: version }).owners.length);
+    if (newest) found[other] = newest;
+  }
+  return found;
 }
 
 /** The tested set that answers for two versions, the package rule that forbids them, or what is around them. */
-export function lookUp(cells: Record<string, Tested>, asked: Asked, needs: Needs): { key?: string; refused?: Pick<Result, 'verdict' | 'reason' | 'near'>; around?: Around } {
+export function lookUp(cells: Record<string, Tested>, asked: Asked, needs: Needs): { key?: string; refused?: Pick<Result, 'verdict' | 'reason' | 'near' | 'fits'>; around?: Around } {
   const [a, b] = Object.keys(asked);
   const plain = Object.fromEntries(Object.entries(asked).map(([name, version]) => [name, version.split('+')[0]]));
   const exact = `${plain[a]}|${plain[b]}`;
-  for (const [owner, other] of [[a, b], [b, a]]) {
-    if (exact in cells || !refuses(needs, owner, plain[owner], plain[other])) continue;
-    const place = owner === a ? 0 : 1;
-    const works = Object.keys(cells).filter((key) => cells[key].verdict === 'works').map((key) => key.split('|')).filter((key) => key[place] === plain[owner]).map((key) => key[1 - place]).sort(compare);
-    const closestOne = works.find((version) => compare(version, plain[other]) > 0) ?? works.at(-1);
-    return { refused: { verdict: 'conflict', reason: `${owner} ${plain[owner]} needs ${other}${needs[owner][plain[owner]]}.`, near: closestOne ? { [other]: closestOne } : {} } };
+  const { owners, reason } = forbids(needs, plain);
+  if (owners.length && !(exact in cells)) {
+    const near = swap(cells, plain, owners);
+    const fits = Object.keys(near).length ? {} : allowed(needs, plain, owners);
+    return { refused: { verdict: 'conflict', reason, near, ...(Object.keys(fits).length > 0 && { fits }) } };
   }
   // A test that stopped at the rule of one release says nothing about another release whose own rule we know.
   const beside = new Set(Object.keys(cells).filter((key) => {
     if (cells[key].verdict !== 'conflict' || key === exact) return false;
     const [x, y] = key.split('|');
-    const stopped = [refuses(needs, a, x, y) && a, refuses(needs, b, y, x) && b].filter((owner) => owner !== false);
-    return stopped.length > 0 && stopped.every((owner) => plain[owner] in needs[owner]);
+    const { owners: stopped } = forbids(needs, { [a]: x, [b]: y });
+    return stopped.length > 0 && stopped.every((owner) => plain[owner] in (needs[owner] ?? {}));
   }));
   const key = find(Object.fromEntries(Object.entries(cells).filter(([key]) => !beside.has(key))), asked[a], asked[b]);
   return key ? { key } : { around: around(cells, asked, beside) };

@@ -15,6 +15,8 @@ from packaging.version import Version
 from .releases import PYTHON, Releases, fetch
 from .results import load, name_of, save
 
+# Packages that two libraries often want in different versions. Then the two cannot be installed together.
+THROUGH = ["huggingface-hub", "langchain-core", "langsmith", "numpy", "pydantic"]
 SIGNS = ["==", ">=", ">", "!=", "<=", "<"]  # the lower limit first, as people write it
 # The machine that we test on. An extra is something that people have to ask for.
 MACHINE = {
@@ -52,6 +54,10 @@ def rule(library: str, lines: list[str]) -> str | None:
     return ",".join(sign + limit for sign, limit in ordered)
 
 
+def _ordered(rules: dict[str, str]) -> dict[str, str]:
+    return {version: rules[version] for version in sorted(rules, key=Version)}
+
+
 def _read(name: str, version: str) -> list[str] | None:
     try:
         return json.loads(fetch(f"https://pypi.org/pypi/{name}/{version}/json"))["info"]["requires_dist"] or []
@@ -73,12 +79,22 @@ def refresh(catalog: dict, data: Path, releases: Releases, read: Callable[[str, 
         lines = dict(zip(new, pool.map(lambda one: read(*one), new), strict=True))
     for pair in catalog["pairs"]:
         known, rules = files[name_of(pair)], {}
+        through = {third: {} for third in THROUGH if third not in (pair["a"], pair["b"])}
         for library, other in ((pair["a"], pair["b"]), (pair["b"], pair["a"])):
             mine = dict(known.get(library, {}))
+            shared = {third: dict(known.get("through", {}).get(third, {}).get(library, {})) for third in through}
             for version in (version for name, version in new if name == library and version not in mine):
                 asks = lines[library, version]
-                if asks is not None and (found := rule(other, asks)) is not None:
-                    mine[version] = found
-            rules[library] = {version: mine[version] for version in sorted(mine, key=Version)}
+                if asks is None or (found := rule(other, asks)) is None:
+                    continue
+                mine[version] = found
+                for third in through:
+                    if wanted := rule(third, asks):
+                        shared[third][version] = wanted
+            rules[library] = _ordered(mine)
+            for third in through:
+                through[third][library] = _ordered(shared[third])
+        if through := {third: found for third, found in through.items() if all(found.values())}:
+            rules["through"] = through
         save(data / "needs" / f"{name_of(pair)}.json", rules)
     return len(new)

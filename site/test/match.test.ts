@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { allows, around, closest, find, findErrors, inWords, lookUp, looseNames, measure, notFound, ownIndex, pairsIn, pythonHelp, pythonLines, readVersions, remedy, settle } from '../src/lib/match.ts';
+import { allows, around, clash, closest, find, findErrors, inWords, lookUp, looseNames, measure, notFound, ownIndex, pairsIn, pythonHelp, pythonLines, readVersions, remedy, settle } from '../src/lib/match.ts';
 
 const cases = JSON.parse(readFileSync(new URL('../../tests/cases.json', import.meta.url), 'utf8'));
 const pins = (map: Record<string, string>) => Object.entries(map).map(([name, version]) => ({ name, version }));
@@ -34,6 +34,7 @@ test('reads the rules of a package', () => {
 test('looks up two versions', () => {
   // JSON leaves out what is undefined, so turn it into null first.
   const plain = (value: object) => Object.fromEntries(Object.entries(value).map(([name, one]) => [name, one ?? null]));
+  for (const [rules, expected] of cases.clash) assert.equal(clash(...(rules as string[])), expected, rules.join(' and '));
   for (const [about, cells, needs, asked, expected] of cases.lookup) assert.deepEqual(plain(lookUp(cells, asked, needs)), expected, about);
 });
 test('measures its own guesses', () => {

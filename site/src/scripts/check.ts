@@ -38,7 +38,7 @@ function answer({ a, b, va, vb, result, asked, onGrid }: Shown) {
   const culprit = causes.find((cause) => cause.started);
   if (verdict === 'breaks') card.append(el('p', {}, `They install, then fail when you ${step}. ${culprit ? `This started with ${culprit.package} ${culprit.first_bad}. ` : ''}We found no extra pin that fixes it.`));
   if (verdict === 'conflict') card.append(el('p', {}, 'The installer refuses this set.'), el('p', {}, reason ?? ''));
-  if (!tested) card.append(el('p', { class: 'soft' }, 'The package itself asks for this, so we know it without a test of our own.'));
+  if (!tested) card.append(el('p', { class: 'soft' }, 'The packages themselves ask for this, so we know it without a test of our own.'));
   if (verdict === 'unknown') card.append(el('p', {}, error ? 'This set failed our test, but we cannot blame the pair.' : 'We could not test this set fairly, so we make no claim.'), el('p', { class: 'soft' }, reason ?? ''));
   if (verdict === 'breaks' || verdict === 'conflict' || verdict === 'unknown') {
     const blamed = causes.map((cause) => cause.package);
@@ -48,6 +48,9 @@ function answer({ a, b, va, vb, result, asked, onGrid }: Shown) {
     if (swaps.length) card.append(el('p', {}, swaps.length > 1 ? 'Either of these works:' : 'This works:'));
     for (const swap of swaps) card.append(command(`uv pip install ${swap.map((p) => `"${p}"`).join(' ')}`));
   }
+  const allowed = Object.entries(result.fits ?? {}).map(([change, to]) => (change === a ? [`${a}==${to}`, pins[1]] : [pins[0], `${b}==${to}`]));
+  if (allowed.length) card.append(el('p', {}, allowed.length > 1 ? 'Either of these fits what both packages ask for. We have not run them:' : 'This fits what both packages ask for. We have not run it:'));
+  for (const set of allowed) card.append(command(`uv pip install ${set.map((p) => `"${p}"`).join(' ')}`));
   const links = el('p', { class: 'links' });
   if (error && verdict !== 'unknown') links.append(el('a', { href: `${base}/errors/${error}/` }, 'See the error and the proof'));
   if (!onGrid) links.append(el('a', { href: `${base}/pairs/${a}-${b}/${tested ? `#${va}+${vb}` : ''}` }, `All ${a} and ${b} versions`));
@@ -140,8 +143,8 @@ async function check(text: string): Promise<HTMLElement[]> {
   const fine = found.filter((item) => item.result.verdict === 'works');
   cards.push(...found.filter((item) => item.result.verdict !== 'works' || found.length < 3).map(answer));
   if (found.length >= 3 && fine.length) {
-    cards.push(el('section', { class: 'answer', 'data-v': 'works' }, el('span', { class: 'tag', 'data-v': 'works' }, fine.length === found.length ? 'All of it works' : `${fine.length} pairs work`),
-      el('p', {}, fine.map(({ a, b }) => `${a} with ${b}`).join(', ') + '.')));
+    cards.push(el('section', { class: 'answer', 'data-v': 'works' }, el('span', { class: 'tag', 'data-v': 'works' }, fine.length === found.length ? 'All of it works' : fine.length === 1 ? '1 pair works' : `${fine.length} pairs work`),
+      el('ul', {}, ...fine.map(({ a, b, va, vb, asked: [x, y] = [va, vb] }) => el('li', {}, `${a} ${x} with ${b} ${y}`, (x !== va || y !== vb) && el('span', { class: 'soft' }, `, based on our test of ${a} ${va} with ${b} ${vb}`))))));
   }
   if (missing.length) cards.push(untested(missing.slice(0, 8)));
   const loose = looksLikeError ? [] : looseNames(text, Object.keys(index.libraries), pins);
