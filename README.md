@@ -56,6 +56,19 @@ an install would pick today and check that. Nothing gets built or installed.
 It all runs on free GitHub Actions and GitHub Pages. There is no server, no database and no paid model.
 [docs/design.md](docs/design.md) explains the decisions.
 
+## How right is it?
+
+`uv run python evals/installer.py 6000` makes random version lists and compares every answer with the real installer.
+On 30 December 2026, with 5,449 different lists:
+
+| The checker said | Right | Wrong |
+|---|---|---|
+| Will not install | 2,086 | 0 |
+| No clash | 3,042 | 4 |
+
+The 4 misses were clashes hidden two packages deep. The other 317 lists got no clear answer, mostly because we do not
+test those libraries with each other.
+
 ## What it does not cover
 
 Tests run on Linux x86-64 with Python 3.12 and the CPU build of PyTorch. Problems that need a GPU, Windows or a Mac to

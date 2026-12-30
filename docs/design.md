@@ -88,6 +88,12 @@ website.
 
 The model never decides an answer. It only decides which test runs first, so a bad guess costs time and nothing else.
 
+## How right the answers are
+
+`evals/installer.py` compares random version lists with uv, and the README has the latest numbers. A wrong "Will not
+install" is the worst mistake, because it sends people away from versions that are fine, so there must be none. A
+missed clash is a known gap: we read what two libraries ask for directly, not what their own packages ask for.
+
 ## Parts
 
 | Part | Job |
