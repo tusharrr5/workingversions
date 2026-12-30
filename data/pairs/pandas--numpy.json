@@ -3,7 +3,7 @@
   "b": "numpy",
   "probe": "pandas",
   "with": [],
-  "checked": "2026-12-29",
+  "checked": "2026-12-30",
   "cells": {
     "2.1.4|1.26.4": {"verdict": "works", "raw": "works", "tested": "2026-12-29", "lock": "40a2904469ef", "run": "52614084977"},
     "2.1.4|2.0.2": {"verdict": "conflict", "raw": "conflict", "tested": "2026-12-29", "reason": "Because pandas==2.1.4 depends on numpy>=1.26.0,<2 and you require pandas==2.1.4, we can conclude that you require numpy>=1.26.0,<2. And because you require numpy==2.0.2, we can conclude that your requirements are unsatisfiable.", "run": "52614084977", "why": "pandas 2.1.4 needs numpy>=1.26.0,<2."},

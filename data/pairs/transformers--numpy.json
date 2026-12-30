@@ -131,7 +131,7 @@
     "5.27.1|2.2.6": {"verdict": "works", "raw": "works", "tested": "2026-12-29", "lock": "44c6994e94ad", "run": "52614084977"},
     "5.27.1|2.3.5": {"verdict": "works", "raw": "works", "tested": "2026-12-29", "lock": "534a099f9f1c", "run": "52614084977"},
     "5.27.1|2.4.6": {"verdict": "works", "raw": "works", "tested": "2026-12-29", "lock": "0aa610c4448a", "run": "52614084977"},
-    "5.27.1|2.5.5": {"verdict": "works", "raw": "works", "tested": "2026-12-29", "lock": "5ddafe56ec75", "run": "52614084977"},
+    "5.27.1|2.5.5": {"verdict": "works", "raw": "works", "tested": "2026-12-30", "lock": "bef51dcbce0b", "run": "52657142101"},
     "5.27.1|2.6.0": {"verdict": "works", "raw": "works", "tested": "2026-12-29", "lock": "6c31ceed99ce", "run": "52614084977"}
   }
 }

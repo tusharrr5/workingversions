@@ -94,7 +94,7 @@
     "0.21.2|1.13.0": {"verdict": "works", "raw": "works", "tested": "2026-12-29", "lock": "83e8eb760b9c", "run": "52614084977"},
     "0.21.2|1.14.0": {"verdict": "works", "raw": "works", "tested": "2026-12-29", "lock": "4567fcb6b5e1", "run": "52614084977"},
     "0.21.2|1.15.0": {"verdict": "works", "raw": "works", "tested": "2026-12-29", "lock": "bdd93ce29144", "run": "52614084977"},
-    "0.21.2|1.16.0": {"verdict": "works", "raw": "works", "tested": "2026-12-29", "lock": "dbbe05af3374", "run": "52614084977"},
+    "0.21.2|1.16.0": {"verdict": "works", "raw": "works", "tested": "2026-12-30", "lock": "0778ef1cedf0", "run": "52657142101"},
     "0.22.0|0.34.2": {"verdict": "works", "raw": "works", "tested": "2026-12-29", "lock": "aa77eceb7d35", "run": "52614084977"},
     "0.22.0|1.0.1": {"verdict": "works", "raw": "works", "tested": "2026-12-29", "lock": "43a79c0cacfb", "run": "52614084977"},
     "0.22.0|1.6.0": {"verdict": "works", "raw": "works", "tested": "2026-12-29", "lock": "6032f006aabf", "run": "52614084977"},
@@ -103,7 +103,7 @@
     "0.22.0|1.12.0": {"verdict": "works", "raw": "works", "tested": "2026-12-29", "lock": "e01688677db5", "run": "52614084977"},
     "0.22.0|1.13.0": {"verdict": "works", "raw": "works", "tested": "2026-12-29", "lock": "5c6efa777359", "run": "52614084977"},
     "0.22.0|1.14.0": {"verdict": "works", "raw": "works", "tested": "2026-12-29", "lock": "2e9eee9b6c02", "run": "52614084977"},
-    "0.22.0|1.15.0": {"verdict": "works", "raw": "works", "tested": "2026-12-29", "lock": "679665bbf3fb", "run": "52614084977"},
-    "0.22.0|1.16.0": {"verdict": "works", "raw": "works", "tested": "2026-12-29", "lock": "3047ca5a8511", "run": "52614084977"}
+    "0.22.0|1.15.0": {"verdict": "works", "raw": "works", "tested": "2026-12-30", "lock": "20ee02f1e03f", "run": "52657142101"},
+    "0.22.0|1.16.0": {"verdict": "works", "raw": "works", "tested": "2026-12-30", "lock": "f759c23b5be3", "run": "52657142101"}
   }
 }

@@ -1,11 +1,11 @@
 {
   "recipes": {
-    "langgraph-agent": {"history": [{"verdict": "works", "raw": "works", "tested": "2026-12-29", "lock": "42df27ac17c0", "run": "52614084977"}]},
-    "gradio-model-demo": {"history": [{"verdict": "works", "raw": "works", "tested": "2026-12-29", "lock": "13e25cb4f86d", "run": "52614084977"}]},
-    "computer-vision": {"history": [{"verdict": "works", "raw": "works", "tested": "2026-12-29", "lock": "71cd3ed7c64b", "run": "52614084977"}]},
-    "image-generation": {"history": [{"verdict": "works", "raw": "works", "tested": "2026-12-29", "lock": "ba05b8db673b", "run": "52614084977"}]},
-    "rag-langchain-chroma": {"history": [{"verdict": "works", "raw": "works", "tested": "2026-12-29", "lock": "293f59a75b26", "run": "52614084977"}]},
-    "semantic-search": {"history": [{"verdict": "works", "raw": "works", "tested": "2026-12-29", "lock": "dd834e67d50e", "run": "52614084977"}]},
-    "lora-fine-tuning": {"history": [{"verdict": "works", "raw": "works", "tested": "2026-12-29", "lock": "4d02a457ebc2", "run": "52614084977"}]}
+    "langgraph-agent": {"history": [{"verdict": "works", "raw": "works", "tested": "2026-12-30", "lock": "21abd4508d63", "run": "52657142101"}, {"verdict": "works", "raw": "works", "tested": "2026-12-29", "lock": "42df27ac17c0", "run": "52614084977"}]},
+    "gradio-model-demo": {"history": [{"verdict": "works", "raw": "works", "tested": "2026-12-30", "lock": "12126c113eee", "run": "52657142101"}, {"verdict": "works", "raw": "works", "tested": "2026-12-29", "lock": "13e25cb4f86d", "run": "52614084977"}]},
+    "computer-vision": {"history": [{"verdict": "works", "raw": "works", "tested": "2026-12-30", "lock": "67523b50f86d", "run": "52657142101"}, {"verdict": "works", "raw": "works", "tested": "2026-12-29", "lock": "71cd3ed7c64b", "run": "52614084977"}]},
+    "image-generation": {"history": [{"verdict": "works", "raw": "works", "tested": "2026-12-30", "lock": "26228df9d04e", "run": "52657142101"}, {"verdict": "works", "raw": "works", "tested": "2026-12-29", "lock": "ba05b8db673b", "run": "52614084977"}]},
+    "rag-langchain-chroma": {"history": [{"verdict": "works", "raw": "works", "tested": "2026-12-30", "lock": "3a265b2d3aca", "run": "52657142101"}, {"verdict": "works", "raw": "works", "tested": "2026-12-29", "lock": "293f59a75b26", "run": "52614084977"}]},
+    "semantic-search": {"history": [{"verdict": "works", "raw": "works", "tested": "2026-12-30", "lock": "f188df36c7d0", "run": "52657142101"}, {"verdict": "works", "raw": "works", "tested": "2026-12-29", "lock": "dd834e67d50e", "run": "52614084977"}]},
+    "lora-fine-tuning": {"history": [{"verdict": "works", "raw": "works", "tested": "2026-12-30", "lock": "b9c759bb3e84", "run": "52657142101"}, {"verdict": "works", "raw": "works", "tested": "2026-12-29", "lock": "4d02a457ebc2", "run": "52614084977"}]}
   }
 }

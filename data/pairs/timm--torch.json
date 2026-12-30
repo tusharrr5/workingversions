@@ -49,13 +49,13 @@
     "1.0.32|2.5.1": {"verdict": "works", "raw": "works", "tested": "2026-12-29", "lock": "54d316cd63e7", "run": "52614084977"},
     "1.0.32|2.6.0": {"verdict": "works", "raw": "works", "tested": "2026-12-29", "lock": "c354c7d0cd27", "run": "52614084977"},
     "1.0.32|2.7.0": {"verdict": "works", "raw": "works", "tested": "2026-12-29", "lock": "4dc8e1ad373f", "run": "52614084977"},
-    "1.0.32|2.8.0": {"verdict": "works", "raw": "works", "tested": "2026-12-29", "lock": "e15d9ba0db0d", "run": "52614084977"},
+    "1.0.32|2.8.0": {"verdict": "works", "raw": "works", "tested": "2026-12-30", "lock": "883510d45e89", "run": "52657142101"},
     "1.0.32|2.10.0": {"verdict": "works", "raw": "works", "tested": "2026-12-29", "lock": "786ddbc64f3d", "run": "52614084977"},
     "1.0.32|2.11.0": {"verdict": "works", "raw": "works", "tested": "2026-12-29", "lock": "6a9693588846", "run": "52614084977"},
     "1.0.32|2.12.1": {"verdict": "works", "raw": "works", "tested": "2026-12-29", "lock": "17373f5dcd59", "run": "52614084977"},
     "1.0.32|2.13.0": {"verdict": "works", "raw": "works", "tested": "2026-12-29", "lock": "48871d38ba8a", "run": "52614084977"},
-    "1.0.32|2.14.1": {"verdict": "works", "raw": "works", "tested": "2026-12-29", "lock": "91588c22d273", "run": "52614084977"},
-    "1.0.32|2.15.0": {"verdict": "works", "raw": "works", "tested": "2026-12-29", "lock": "f799f29db687", "run": "52614084977"},
-    "1.0.32|2.16.0": {"verdict": "works", "raw": "works", "tested": "2026-12-29", "lock": "71cd3ed7c64b", "run": "52614084977"}
+    "1.0.32|2.14.1": {"verdict": "works", "raw": "works", "tested": "2026-12-30", "lock": "e8fa58094ee6", "run": "52657142101"},
+    "1.0.32|2.15.0": {"verdict": "works", "raw": "works", "tested": "2026-12-30", "lock": "8e58c2b2050c", "run": "52657142101"},
+    "1.0.32|2.16.0": {"verdict": "works", "raw": "works", "tested": "2026-12-30", "lock": "67523b50f86d", "run": "52657142101"}
   }
 }
