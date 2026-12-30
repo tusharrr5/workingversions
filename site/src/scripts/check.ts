@@ -1,5 +1,5 @@
 /** The checker on the home page and the clickable grids. */
-import { around, find, findErrors, looseNames, pairsIn, readVersions, remedy, settle, type Around, type Index, type KnownError, type Pin, type Result } from '../lib/match.ts';
+import { findErrors, lookUp, looseNames, pairsIn, readVersions, remedy, settle, type Around, type Index, type KnownError, type Needs, type Pin, type Result } from '../lib/match.ts';
 import { names, order } from '../lib/words.ts';
 
 const { base = '', repo = '', build = '' } = document.body.dataset;
@@ -38,6 +38,7 @@ function answer({ a, b, va, vb, result, asked, onGrid }: Shown) {
   const culprit = causes.find((cause) => cause.started);
   if (verdict === 'breaks') card.append(el('p', {}, `They install, then fail when you ${step}. ${culprit ? `This started with ${culprit.package} ${culprit.first_bad}. ` : ''}We found no extra pin that fixes it.`));
   if (verdict === 'conflict') card.append(el('p', {}, 'The installer refuses this set.'), el('p', {}, reason ?? ''));
+  if (!tested) card.append(el('p', { class: 'soft' }, 'The package itself asks for this, so we know it without a test of our own.'));
   if (verdict === 'unknown') card.append(el('p', {}, error ? 'This set failed our test, but we cannot blame the pair.' : 'We could not test this set fairly, so we make no claim.'), el('p', { class: 'soft' }, reason ?? ''));
   if (verdict === 'breaks' || verdict === 'conflict' || verdict === 'unknown') {
     const blamed = causes.map((cause) => cause.package);
@@ -49,7 +50,7 @@ function answer({ a, b, va, vb, result, asked, onGrid }: Shown) {
   }
   const links = el('p', { class: 'links' });
   if (error && verdict !== 'unknown') links.append(el('a', { href: `${base}/errors/${error}/` }, 'See the error and the proof'));
-  if (!onGrid) links.append(el('a', { href: `${base}/pairs/${a}-${b}/#${va}+${vb}` }, `All ${a} and ${b} versions`));
+  if (!onGrid) links.append(el('a', { href: `${base}/pairs/${a}-${b}/${tested ? `#${va}+${vb}` : ''}` }, `All ${a} and ${b} versions`));
   if (onGrid && (verdict === 'works' || verdict === 'fixable')) {
     const button = el('button', { type: 'button', class: 'plain' }, 'Download the exact versions');
     button.addEventListener('click', () => download(a, b, va, vb));
@@ -75,7 +76,8 @@ function untested(sets: { a: string; b: string; asked: [string, string]; near?: 
   const rows = sets.map(({ a, b, asked, near }) => {
     const span = (place: number) => (near!.from[place] === near!.to[place] ? near!.from[place] : `${near!.from[place]} to ${near!.to[place]}`);
     const where = near && ` (${a} ${span(0)} with ${b} ${span(1)}).`;
-    const guess = near && { works: 'It probably works, because every set we tested around it does', fixable: `It probably works after you ${remedy(near.fix)}, like every set we tested around it`, breaks: 'It probably fails, because every set we tested around it does', conflict: '', unknown: 'The sets we tested around it disagree' }[near.verdict];
+    const those = near?.from.join() === near?.to.join() ? 'the closest set we tested' : 'every set we tested around it';
+    const guess = near && { works: `It probably works, because ${those} does`, fixable: `It probably works after you ${remedy(near.fix)}, like ${those}`, breaks: `It probably fails, because ${those} does`, conflict: '', unknown: 'The sets we tested around it disagree' }[near.verdict];
     return [el('h3', {}, `${a} ${asked[0]} with ${b} ${asked[1]}`), el('p', {}, guess ? `${guess}${where} ` : 'We have nothing close to it yet. ', el('a', { href: request(a, asked[0], b, asked[1]) }, 'Ask for this test'))];
   });
   return el('section', { class: 'answer' }, el('span', { class: 'tag', 'data-v': 'unknown' }, 'Not tested yet'), ...rows.flat(), el('p', { class: 'soft' }, 'If you ask for a test, the agent runs it and replies on GitHub, usually within a few minutes.'));
@@ -98,11 +100,12 @@ async function check(text: string): Promise<HTMLElement[]> {
   const found: Shown[] = [];
   const missing: { a: string; b: string; asked: [string, string]; near?: Around }[] = [];
   await Promise.all(pairsIn(pins, index).map(async ({ a, b, asked }) => {
-    const { cells } = await get<{ cells: Record<string, Result> }>(`pairs/${a}--${b}.json`);
-    const key = find(cells, ...asked);
-    const [va, vb] = key?.split('|') ?? [];
+    const { cells, needs } = await get<{ cells: Record<string, Result>; needs: Needs }>(`pairs/${a}--${b}.json`);
+    const { key, refused, around: near } = lookUp(cells, { [a]: asked[0], [b]: asked[1] }, needs);
+    const [va, vb] = key?.split('|') ?? asked;
     if (key) found.push({ a, b, va, vb, asked, result: settle(cells[key], pins) });
-    else missing.push({ a, b, asked, near: around(cells, ...asked) });
+    else if (refused) found.push({ a, b, va, vb, asked, result: { ...refused, tested: '' } });
+    else missing.push({ a, b, asked, near });
   }));
   const place = (item: { a: string; b: string }) => index.pairs.findIndex(({ a, b }) => a === item.a && b === item.b);
   found.sort((x, y) => order.indexOf(x.result.verdict) - order.indexOf(y.result.verdict) || place(x) - place(y));

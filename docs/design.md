@@ -62,6 +62,10 @@ A search stops after 80 runs. What it has not proven by then is not published.
 The agent is tested in hundreds of random pretend worlds (`tests/test_agent_worlds.py`), where packages break, refuse
 each other and forget to ask for what they need. Every fix and every release it names has to be true in all of them.
 
+Every release says in its own metadata which versions of other packages it accepts. `needs.py` reads that from PyPI for
+all releases of all libraries, once per release, and the checker uses it before anything else: a set that a package
+itself forbids is "Will not install", and a test that stopped at the rule of one release says nothing about another.
+
 For a version that lies between two tested ones, the checker says what the sets on all sides do, and only when they
 agree. How often such a guess is right is measured on every build, by hiding each tested version once, and shown on the
 website.
@@ -78,6 +82,7 @@ The model never decides an answer. It only decides which test runs first, so a b
 | `src/compatlab/agent.py` | The repair agent |
 | `src/compatlab/results.py` | Plans each night and publishes results |
 | `src/compatlab/trust.py` | Checks what the test jobs send before it is published |
+| `src/compatlab/needs.py` | What each release asks for from the other library of a pair |
 | `src/compatlab/check.py`, `mcp_server.py` | What users run |
 | `data/` | The published results |
 | `site/` | The website, built from `data/` |

@@ -63,6 +63,7 @@ def api(monkeypatch):
         "pairs/openai--httpx.json": {"1.40.1|0.29.0": {"verdict": "fixable", "fix": ["httpx<0.28"], "step": "import"}},
     }
     files = {name: {"cells": found} for name, found in cells.items()}
+    files["pairs/transformers--torch.json"]["needs"] = {"transformers": {"4.44.1": "<2", "4.44.2": ">=2"}, "torch": {}}
     files |= {"index.json": CASES["index"], "errors.json": {"errors": CASES["known"]}}
     monkeypatch.setattr(check, "fetch", files.__getitem__)
 
@@ -92,7 +93,34 @@ def test_check_passes_quietly_when_all_is_well(api, monkeypatch, capsys):
 
 @pytest.mark.parametrize(("about", "cells", "a", "b", "expected"), CASES["around"])
 def test_neighbours_of_an_untested_set(about, cells, a, b, expected):
-    assert check.around(cells, a, b) == expected, about
+    assert check.around(cells, {"x": a, "y": b}) == expected, about
+
+
+@pytest.mark.parametrize(("version", "rule", "expected"), CASES["allows"])
+def test_reads_the_rules_of_a_package(version, rule, expected):
+    assert check.allows(version, rule) is expected
+
+
+@pytest.mark.parametrize(("about", "cells", "needs", "asked", "expected"), CASES["lookup"])
+def test_looks_up_two_versions(about, cells, needs, asked, expected):
+    assert check.look_up(cells, asked, needs) == expected, about
+
+
+def test_a_set_that_a_package_forbids_is_a_problem_without_a_test(monkeypatch, capsys, tmp_path):
+    rule = "torchvision 0.19.1 needs torch==2.4.1."
+    pair = {"cells": {"2.4.1|0.19.1": {"verdict": "works", "tested": "2026-12-29"}},
+            "needs": {"torch": {"2.4.0": "", "2.4.1": ""}, "torchvision": {"0.19.1": "==2.4.1"}}}  # fmt: skip
+    files = {"index.json": {"libraries": {"torch": [], "torchvision": []}, "pairs": [{"a": "torch", "b": "torchvision"}]},
+             "pairs/torch--torchvision.json": pair}  # fmt: skip
+    monkeypatch.setattr(check, "fetch", files.__getitem__)
+    file = tmp_path / "requirements.txt"
+    file.write_text("torch==2.4.0\ntorchvision==0.19.1\n")
+    code, out = run(monkeypatch, capsys, ["check", str(file)])
+    assert code == 1 and out.splitlines()[:3] == [
+        "REFUSED torch 2.4.0 with torchvision 0.19.1: the installer will not accept this set",
+        f"        {rule}",
+        "        works: torch 2.4.1 with torchvision 0.19.1",
+    ]
 
 
 @pytest.mark.parametrize(
@@ -110,6 +138,13 @@ def test_tells_what_the_neighbours_say(verdict, fix, first, second):
     lines = check.write_out({"results": [], "not_tested": [missing], "versions": {}}).splitlines()
     assert lines[0].startswith("?       openai 2.26.0 with httpx 0.28.1: ") and lines[0].endswith(first)
     assert lines[1] == f"        {second}openai 2.24.0 to 2.54.0 with httpx 0.28.1"
+    near["from"] = near["to"]
+    lines = check.write_out({"results": [], "not_tested": [missing], "versions": {}}).splitlines()
+    if verdict != "unknown":
+        assert (
+            lines[1]
+            == f"        {second.replace('every set we tested around it', 'the closest set we tested')}openai 2.54.0 with httpx 0.28.1"
+        )
 
 
 def test_a_list_with_ranges_is_checked_with_what_uv_picks_today(api, monkeypatch, capsys, tmp_path):
@@ -184,6 +219,11 @@ def test_mcp_tools(api):
                 "compatible_versions", {"library": "httpx", "version": "0.27.2", "other": "openai"}
             )
             assert none.structured_content["tested_versions"] == ["0.29.0"]
+            assert "needs" not in none.structured_content
+            # The package itself says no, so the test of its neighbour 4.44.2 does not count for 4.44.1.
+            question = {"library": "transformers", "version": "4.44.1", "other": "torch"}
+            rules = (await agent.call_tool("compatible_versions", question)).structured_content
+            assert rules["needs"] == "torch<2" and rules["avoid"] == ["2.4.1"] and rules["works"] == []
 
     anyio.run(talk)
 

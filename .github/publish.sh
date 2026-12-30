@@ -10,6 +10,10 @@ publish() {
   for _ in 1 2 3 4 5; do
     git fetch -q origin main
     git reset -q --hard origin/main
+    if [ -n "${REFRESH:-}" ] && ! uv run --no-dev python -m compatlab.cli lab refresh; then
+      echo "::warning::PyPI did not answer, so the version lists stay as they are"
+      git checkout -q -- data
+    fi
     uv run --no-dev python -m compatlab.cli lab merge --run "$GITHUB_RUN_ID"
     git add data
     if git diff --cached --quiet; then return 0; fi

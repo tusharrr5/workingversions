@@ -2,7 +2,7 @@
 import Base from '../../layouts/Base.astro';
 import Command from '../../components/Command.astro';
 import Grid from '../../components/Grid.astro';
-import { absolute, axes, brand, day, good, headline, link, number, pairs, publicPin, ranges, seen, stepsOf, title, type Pair } from '../../lib/data.ts';
+import { absolute, asks, axes, brand, day, good, headline, link, number, pairs, publicPin, ranges, seen, stepsOf, title, type Pair } from '../../lib/data.ts';
 import { remedy } from '../../lib/match.ts';
 import { cut, install, list, tally } from '../../lib/words.ts';
 
@@ -21,6 +21,7 @@ const related = pairs.filter((other) => other !== pair && [other.a, other.b].som
 const path = `/pairs/${pair.slug}/`;
 const last = cells.reduce((d, cell) => (cell.tested > d ? cell.tested : d), '');
 const steps = stepsOf(pair.probe);
+const rules = [[a, b], [b, a]].map(([one, other]) => ({ one, other, rows: asks(pair.name, one) })).filter(({ rows }) => rows.length);
 const bad = (x: string, y: string) => { const cell = at(x, y); return Boolean(cell && (cell.verdict === 'breaks' || cell.verdict === 'conflict')); };
 const description = cut(`Which ${a} version works with which ${b} version? ${number(cells.length)} combinations installed and run${newest ? `. Newest working set: ${a} ${newest.x} with ${b} ${newest.y}` : ''}.`, 158);
 const schema = [{
@@ -56,6 +57,20 @@ const schema = [{
           return <tr><th scope="row">{one as string} {v}</th><td>{yes ? <><span class="hush">works with {other as string} </span>{yes}</> : <span class="soft">Nothing we tested</span>}</td><td class="soft">{no}</td></tr>;
         })}</tbody>
       </table>
+    </section>
+  ))}
+
+  {rules.map(({ one, other, rows }) => (
+    <section>
+      <h2>Which {other} each {one} release asks for</h2>
+      <p>This is what the packages themselves say on PyPI, for Python 3.12 on Linux. An installer refuses every other version, so start here and then look above for what passes a test.</p>
+      {[rows.slice(0, 12), rows.slice(12)].filter((part) => part.length).map((part, older) => {
+        const table = <table class="table stack">
+          <thead><tr><th scope="col">{one}</th><th scope="col">Asks for</th></tr></thead>
+          <tbody>{part.map(({ from, to, rule }) => <tr><th scope="row"><span class="hush">{one} </span>{from === to ? from : `${from} to ${to}`}</th><td>{rule ? <code>{other}{rule}</code> : <span class="soft">Any version</span>}</td></tr>)}</tbody>
+        </table>;
+        return older ? <details><summary>Older {one} releases</summary>{table}</details> : table;
+      })}
     </section>
   ))}
 

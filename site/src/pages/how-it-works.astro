@@ -1,13 +1,13 @@
 ---
 import Base from '../layouts/Base.astro';
-import { allCells, breakages, link, number, pairs, seen, source } from '../lib/data.ts';
+import { allCells, breakages, link, needsOf, number, pairs, seen, source } from '../lib/data.ts';
 import { measure } from '../lib/match.ts';
 import { names, tally } from '../lib/words.ts';
 
 // Where each way of guessing put the package that was really to blame. 1 means it was tried first.
 const ranked = allCells.map((cell) => cell.ranks).filter((ranks) => ranks?.rules?.length && ranks?.model?.length);
 const first = (who: 'rules' | 'model') => ranked.filter((ranks) => Math.min(...ranks![who]!) === 1).length;
-const guesses = measure(pairs.map((pair) => pair.cells));
+const guesses = measure(pairs.map((pair) => ({ ...pair, needs: needsOf(pair.name) })));
 const rate = ({ right, all }: { right: number; all: number }) => `${((100 * right) / all).toFixed(1)}% of ${number(all)} times`;
 const proven = allCells.filter((cell) => cell.verdict === 'fixable' && cell.fix?.length).length;
 ---
@@ -55,7 +55,8 @@ const proven = allCells.filter((cell) => cell.verdict === 'fixable' && cell.fix?
   </ul>
 
   <h2>Versions we have not tested</h2>
-  <p>If your version is not listed, the checker uses the closest one from the same minor release and says so. For a version between two that we tested, it looks at the sets on all sides. If they agree, it tells you what probably happens. If they do not, it makes no guess.</p>
+  <p>First comes what the packages themselves ask for. We read that from PyPI for every release, tested or not. torchvision 0.19.1 asks for exactly torch 2.4.1, so with torch 2.4.0 the answer is "{names.conflict}".{guesses.rule.all > 0 && ` Where we also ran the install, it agreed ${number(guesses.rule.right)} of ${number(guesses.rule.all)} times.`}</p>
+  <p>If they allow your set, the checker uses the closest test from the same minor release and says so. For a version between two that we tested, it looks at the sets on all sides. If they agree, it tells you what probably happens. If they do not, it makes no guess.</p>
   {guesses.works.all >= 100 && guesses.breaks.all >= 100 && <p>We measure how good those guesses are, by hiding every tested version once and comparing the guess with the real result. "Probably works" was right {rate(guesses.works)}, and "probably fails" {rate(guesses.breaks)}. You can always ask for a real test.</p>}
 
   <h2>What it cannot tell you</h2>

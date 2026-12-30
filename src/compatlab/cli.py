@@ -17,13 +17,13 @@ BRAND = json.loads((HERE / "brand.json").read_text())
 
 def lab_commands(argv: list[str]) -> int:
     """Used by the nightly job. Needs uv."""
-    from . import results, trust
+    from . import needs, results, trust
     from .releases import Releases
 
     parser = argparse.ArgumentParser(prog=f"{BRAND['command']} lab")
     parser.add_argument("--data", type=Path, default=Path("data"))
     commands = parser.add_subparsers(dest="command", required=True)
-    commands.add_parser("refresh", help="update the list of versions to test")
+    commands.add_parser("refresh", help="update the list of versions to test and what each release asks for")
     make = commands.add_parser("plan", help="choose what to test")
     make.add_argument("--budget", type=int, default=500)
     make.add_argument("--shards", type=int, default=14)
@@ -46,7 +46,9 @@ def lab_commands(argv: list[str]) -> int:
     catalog = json.loads((HERE / "catalog.json").read_text())
 
     if options.command == "refresh":
-        results.refresh(catalog, options.data, Releases())
+        releases = Releases()
+        results.refresh(catalog, options.data, releases)
+        print(f"Read what {needs.refresh(catalog, options.data, releases)} new releases ask for", file=sys.stderr)
     elif options.command == "plan":
         versions = json.loads((options.data / "versions.json").read_text())
         shards = results.plan(

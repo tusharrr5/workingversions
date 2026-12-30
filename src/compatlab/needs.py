@@ -1,0 +1,84 @@
+"""What each release of a library asks for from the library that we test it with."""
+
+from __future__ import annotations
+
+import json
+import re
+from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+from packaging.requirements import InvalidRequirement, Requirement
+from packaging.utils import canonicalize_name
+from packaging.version import Version
+
+from .releases import PYTHON, Releases, fetch
+from .results import load, name_of, save
+
+SIGNS = ["==", ">=", ">", "!=", "<=", "<"]  # the lower limit first, as people write it
+# The machine that we test on. An extra is something that people have to ask for.
+MACHINE = {
+    "python_version": PYTHON, "python_full_version": f"{PYTHON}.0", "implementation_name": "cpython",
+    "platform_python_implementation": "CPython", "sys_platform": "linux", "platform_system": "Linux",
+    "platform_machine": "x86_64", "os_name": "posix", "extra": "",
+}  # fmt: skip
+
+
+def rule(library: str, lines: list[str]) -> str | None:
+    """What these requirements say about one library: "" for nothing, None if we cannot compare it with a version."""
+    limits = set()
+    for line in lines:
+        if canonicalize_name(re.match(r"\s*([A-Za-z0-9_.-]*)", line)[1]) != library:
+            continue
+        try:
+            wanted = Requirement(line)
+        except InvalidRequirement:
+            return None
+        if wanted.marker and not wanted.marker.evaluate(MACHINE):
+            continue
+        for part in wanted.specifier:
+            sign, limit = part.operator, part.version
+            if sign == "~=" or (sign == "==" and limit.endswith(".*")):  # a range in short
+                numbers = limit.removesuffix(".*").split(".")
+                kept = numbers[:-1] if sign == "~=" else numbers
+                if not all(number.isdecimal() for number in numbers):
+                    return None
+                limits |= {(">=", ".".join(numbers)), ("<", ".".join([*kept[:-1], str(int(kept[-1]) + 1)]))}
+            elif sign in SIGNS and re.fullmatch(r"[0-9]+(?:\.[0-9]+)*", limit):
+                limits.add((sign, limit))
+            else:
+                return None
+    ordered = sorted(limits, key=lambda one: (SIGNS.index(one[0]), Version(one[1])))
+    return ",".join(sign + limit for sign, limit in ordered)
+
+
+def _read(name: str, version: str) -> list[str] | None:
+    try:
+        return json.loads(fetch(f"https://pypi.org/pypi/{name}/{version}/json"))["info"]["requires_dist"] or []
+    except (OSError, ValueError, KeyError):
+        return None  # tried again the next time
+
+
+def refresh(catalog: dict, data: Path, releases: Releases, read: Callable[[str, str], list[str] | None] = _read) -> int:
+    """Write down what every new release asks for, and return how many releases were new."""
+    files = {name_of(pair): load(data / "needs" / f"{name_of(pair)}.json", {}) for pair in catalog["pairs"]}
+    new = {
+        (library, release.version)
+        for pair in catalog["pairs"]
+        for library in (pair["a"], pair["b"])
+        for release in releases.of(library)
+        if release.version not in files[name_of(pair)].get(library, {})
+    }
+    with ThreadPoolExecutor(16) as pool:
+        lines = dict(zip(new, pool.map(lambda one: read(*one), new), strict=True))
+    for pair in catalog["pairs"]:
+        known, rules = files[name_of(pair)], {}
+        for library, other in ((pair["a"], pair["b"]), (pair["b"], pair["a"])):
+            mine = dict(known.get(library, {}))
+            for version in (version for name, version in new if name == library and version not in mine):
+                asks = lines[library, version]
+                if asks is not None and (found := rule(other, asks)) is not None:
+                    mine[version] = found
+            rules[library] = {version: mine[version] for version in sorted(mine, key=Version)}
+        save(data / "needs" / f"{name_of(pair)}.json", rules)
+    return len(new)

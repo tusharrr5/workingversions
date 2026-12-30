@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { around, closest, find, findErrors, looseNames, measure, pairsIn, readVersions, remedy, settle } from '../src/lib/match.ts';
+import { allows, around, closest, find, findErrors, lookUp, looseNames, measure, pairsIn, readVersions, remedy, settle } from '../src/lib/match.ts';
 
 const cases = JSON.parse(readFileSync(new URL('../../tests/cases.json', import.meta.url), 'utf8'));
 const pins = (map: Record<string, string>) => Object.entries(map).map(([name, version]) => ({ name, version }));
@@ -17,13 +17,25 @@ test('finds the set that answers', () => {
   for (const [cells, a, b, expected] of cases.find) assert.equal(find(Object.fromEntries(cells.map((key: string) => [key, {}])), a, b) ?? null, expected, `${a} ${b}`);
 });
 test('knows what the neighbours of an untested set say', () => {
-  for (const [about, cells, a, b, expected] of cases.around) assert.deepEqual(around(cells, a, b) ?? null, expected, about);
+  for (const [about, cells, a, b, expected] of cases.around) assert.deepEqual(around(cells, { x: a, y: b }) ?? null, expected, about);
+});
+test('reads the rules of a package', () => {
+  for (const [version, rule, expected] of cases.allows) assert.equal(allows(version, rule) ?? null, expected, `${version} ${rule}`);
+});
+test('looks up two versions', () => {
+  // JSON leaves out what is undefined, so turn it into null first.
+  const plain = (value: object) => Object.fromEntries(Object.entries(value).map(([name, one]) => [name, one ?? null]));
+  for (const [about, cells, needs, asked, expected] of cases.lookup) assert.deepEqual(plain(lookUp(cells, asked, needs)), expected, about);
 });
 test('measures its own guesses', () => {
   const [works, breaks] = [{ verdict: 'works' as const }, { verdict: 'conflict' as const }];
   // Hiding 2.0 is a right guess. Hiding 3.0 is a wrong one, because both of its neighbours work.
-  const score = measure([{ '1.0|1.0': works, '2.0|1.0': works, '3.0|1.0': breaks, '4.0|1.0': works }, { '1.0|1.0': works, '2.0|1.0': works, '3.0|1.0': works }]);
-  assert.deepEqual(score, { works: { right: 1, all: 2 }, fixable: { right: 0, all: 0 }, breaks: { right: 0, all: 0 } });
+  const names = { a: 'x', b: 'y', needs: {} };
+  const score = measure([{ ...names, cells: { '1.0|1.0': works, '2.0|1.0': works, '3.0|1.0': breaks, '4.0|1.0': works } }, { ...names, cells: { '1.0|1.0': works, '2.0|1.0': works, '3.0|1.0': works } }]);
+  assert.deepEqual(score, { rule: { right: 0, all: 0 }, works: { right: 1, all: 2 }, fixable: { right: 0, all: 0 }, breaks: { right: 0, all: 0 } });
+  // Hide y 1.0.0 or y 3.0.0: what x 1.0.0 asks for still gives the right answer.
+  const refused = { '1.0.0|1.0.0': breaks, '1.0.0|2.0.0': works, '1.0.0|3.0.0': breaks };
+  assert.deepEqual(measure([{ ...names, needs: { x: { '1.0.0': '==2.0.0' } }, cells: refused }]).rule, { right: 2, all: 2 });
 });
 test('names what has no exact version', () => {
   const known = Object.keys(cases.index.libraries);

@@ -1,7 +1,7 @@
 /** Everything the pages show, read from the test results at build time. */
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { compare, minor, type Verdict } from './match.ts';
+import { compare, minor, type Needs, type Verdict } from './match.ts';
 
 const root = join(process.cwd(), '..');
 function read<T>(path: string, fallback: T): T {
@@ -32,6 +32,17 @@ export const versions = read('data/versions.json', { libraries: {} as Record<str
 export const pairs: Pair[] = catalog.pairs
   .map(({ a, b }) => ({ ...read(`data/pairs/${a}--${b}.json`, { cells: {} } as Pair), slug: `${a}-${b}`, name: `${a}--${b}` }))
   .filter((pair) => Object.keys(pair.cells).length > 0);
+/** What each release of a library asks for from the other library of the pair. */
+export const needsOf = (name: string) => read(`data/needs/${name}.json`, {} as Needs);
+/** The same for a table: newest first, with releases that ask for the same thing in one row. */
+export function asks(name: string, library: string) {
+  const rows: { from: string; to: string; rule: string }[] = [];
+  for (const [version, rule] of Object.entries(needsOf(name)[library] ?? {})) {
+    if (rows[0]?.rule === rule) rows[0].to = version;
+    else rows.unshift({ from: version, to: version, rule });
+  }
+  return rows.some((row) => row.rule) ? rows : [];
+}
 export const locksOf = (name: string) => read(`data/locks/${name}.json`, { locks: {} as Record<string, string[]> }).locks;
 
 const book = read('data/errors.json', { errors: {} as Record<string, Omit<Problem, 'slug'>> }).errors;
