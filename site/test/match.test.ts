@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { allows, apart, around, choose, clash, closest, extras, find, findErrors, inWords, lookUp, looseNames, measure, notFound, ownIndex, pairsIn, perLine, pythonHelp, pythonLines, readVersions, remedy, ruleOf, settle } from '../src/lib/match.ts';
+import { allows, apart, around, choose, clash, closest, extras, find, findErrors, inWords, lookUp, looseNames, measure, notFound, othersIn, ownIndex, pairsIn, perLine, pythonHelp, pythonLines, readVersions, remedy, ruleOf, settle } from '../src/lib/match.ts';
 
 const cases = JSON.parse(readFileSync(new URL('../../tests/cases.json', import.meta.url), 'utf8'));
 const pins = (map: Record<string, string>) => Object.entries(map).map(([name, version]) => ({ name, version }));
@@ -68,7 +68,9 @@ test('offers the newest set that passed for a list without versions', () => {
   // Nobody tests transformers with numpy, but the packages say which releases can meet.
   const rules = { transformers: { '4.10.0': { numpy: '<2', other: '>=1,<2' }, '4.9.0': { other: '>=1,<2' } }, numpy: { '2.0.0': { other: '>=3' }, '1.26.4': {} } };
   assert.deepEqual(choose({ transformers: '', torch: '', numpy: '' }, tested, pairs, rules), { transformers: '4.10.0', torch: '2.4.1', numpy: '1.26.4' });
-  assert.deepEqual([apart(rules, ['transformers', '4.10.0'], ['numpy', '1.26.4']), apart(rules, ['numpy', '2.0.0'], ['transformers', '4.9.0']), apart(rules, ['torch', '2.4.1'], ['numpy', '2.0.0'])], [false, true, false]);
+  for (const [versions, reason] of cases.apart.sets) assert.equal(apart(cases.apart.asks, versions), reason, JSON.stringify(versions));
+  const index = { libraries: { torch: [], numpy: [], peft: [], timm: [] }, pairs: [{ a: 'torch', b: 'numpy' }, { a: 'timm', b: 'torch' }] };
+  assert.deepEqual(othersIn(pins({ peft: '1', timm: '2', torch: '3', flask: '4' }), index), [{ torch: '3', peft: '1' }, { peft: '1', timm: '2' }]);
   // Nobody ran numpy 2.0.0 with torch 2.4.1, but a test of the same minor release may count.
   const more = [{ a: 'torch', b: 'numpy', needs: {}, cells: { '2.4.0|2.0.0': works } }];
   assert.deepEqual((['passed', 'pinned', 'close'] as const).map((how) => choose({ torch: '==2.4.1', numpy: '' }, tested, more, {}, how)), [undefined, undefined, { torch: '2.4.1', numpy: '2.0.0' }]);

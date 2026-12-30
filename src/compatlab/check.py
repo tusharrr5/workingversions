@@ -11,6 +11,7 @@ import urllib.request
 from collections import Counter
 from collections.abc import Callable
 from functools import cache
+from itertools import combinations
 from pathlib import Path
 
 import truststore
@@ -242,6 +243,18 @@ def _forbids(needs: dict, versions: dict[str, str]) -> tuple[list[str], str]:
     return [], ""
 
 
+def apart(asks: dict, versions: dict[str, str]) -> str:
+    """Why the packages themselves keep two releases apart, also for libraries that we never test together."""
+    plain = {name: version.split("+")[0] for name, version in versions.items()}
+    a, b = plain
+    mine, theirs = (asks.get(name, {}).get(version, {}) for name, version in plain.items())
+    needs = {a: {plain[a]: mine.get(b)}, b: {plain[b]: theirs.get(a)}}
+    shared = {
+        third: {a: {plain[a]: mine[third]}, b: {plain[b]: theirs[third]}} for third in sorted(mine) if third in theirs
+    }
+    return _forbids({**needs, "through": shared}, plain)[1]
+
+
 def _swap(cells: dict, asked: dict[str, str], owners: list[str]) -> dict[str, str]:
     """The closest version of the other library that passed our test with one of these."""
     for owner in owners:
@@ -398,6 +411,15 @@ def check(text: str, get: Fetch = fetch) -> dict:
         }
         results.append({**settle(kept, pins), "asked": asked, "tested_versions": {a: va, b: vb},
                         "url": f"{SITE}/pairs/{a}-{b}/#{va}+{vb}"})  # fmt: skip
+    tested = [{pair["a"], pair["b"]} for pair in index["pairs"]]
+    others = [
+        two for two in combinations([name for name in index["libraries"] if name in pins], 2) if {*two} not in tested
+    ]
+    asks = get("asks.json")["asks"] if others else {}
+    for asked in ({a: pins[a], b: pins[b]} for a, b in others):
+        if reason := apart(asks, asked):
+            url = f"{SITE}/libraries/{next(iter(asked))}/"
+            results.append({"verdict": "conflict", "reason": reason, "near": {}, "asked": asked, "url": url})
     results.sort(key=lambda result: ORDER.index(result["verdict"]))
     loose = loose_names(text, list(index["libraries"]), pins)
     return {"versions": pins, "not_found": absent, "results": results, "not_tested": missing, "no_exact_version": loose,

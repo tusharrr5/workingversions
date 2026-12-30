@@ -66,6 +66,7 @@ def api(monkeypatch):
     files["pairs/transformers--torch.json"]["needs"] = {"transformers": {"4.44.1": "<2", "4.44.2": ">=2"}, "torch": {}}
     files |= {"index.json": CASES["index"], "errors.json": {"errors": CASES["known"]}}
     files["pythons/torch.json"] = {"releases": PYTHONS}
+    files["asks.json"] = {"asks": {}}
     monkeypatch.setattr(check, "fetch", files.__getitem__)
 
 
@@ -302,3 +303,24 @@ def test_uses_the_certificates_of_the_operating_system(monkeypatch):
     assert check.fetch("index.json") == {}
     check.fetch.cache_clear()
     assert isinstance(used["context"], truststore.SSLContext)
+
+
+@pytest.mark.parametrize(("versions", "reason"), CASES["apart"]["sets"])
+def test_knows_when_two_libraries_without_a_test_cannot_meet(versions, reason):
+    assert check.apart(CASES["apart"]["asks"], versions) == reason
+
+
+def test_a_list_can_clash_between_two_libraries_that_nobody_tests_together():
+    files = {
+        "index.json": {"libraries": {"langgraph": [], "langchain": [], "torch": []}, "pairs": []},
+        "asks.json": {"asks": CASES["apart"]["asks"]},
+    }
+    report = check.check("langchain==1.7.1\nlanggraph==1.0.10\ntorch==2.4.1", files.__getitem__)
+    [result] = report["results"]
+    assert (result["verdict"], result["asked"]) == ("conflict", {"langgraph": "1.0.10", "langchain": "1.7.1"})
+    written = check.write_out(report)
+    assert "REFUSED langgraph 1.0.10 with langchain 1.7.1" in written
+    assert "langchain 1.7.1 needs langgraph>=1.3.2,<1.4.0." in written
+    # One library of ours has nothing to clash with, so nothing more is loaded.
+    del files["asks.json"]
+    assert check.check("torch==2.4.1\nflask==3.0", files.__getitem__)["results"] == []

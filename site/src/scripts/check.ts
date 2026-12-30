@@ -1,5 +1,5 @@
 /** The checker on the home page and the clickable grids. */
-import { allows, choose, closest, compare, extras, findErrors, inWords, lookUp, looseNames, notFound, ownIndex, pairsIn, perLine, pythonHelp, pythonLines, readVersions, remedy, ruleOf, settle, type Around, type Asks, type Index, type KnownError, type Needs, type NotFound, type Pin, type Python, type Result, SYSTEMS, normal } from '../lib/match.ts';
+import { allows, apart, choose, closest, compare, extras, findErrors, inWords, lookUp, looseNames, notFound, othersIn, ownIndex, pairsIn, perLine, pythonHelp, pythonLines, readVersions, remedy, ruleOf, settle, type Around, type Asks, type Index, type KnownError, type Needs, type NotFound, type Pin, type Python, type Result, SYSTEMS, normal } from '../lib/match.ts';
 import { list, names, order } from '../lib/words.ts';
 
 const { base = '', repo = '', build = '' } = document.body.dataset;
@@ -24,8 +24,8 @@ const command = (text: string) => el('div', { class: 'command' }, el('code', {},
 const request = (a: string, va: string, b: string, vb: string) =>
   `https://github.com/${repo}/issues/new?template=test-request.yml&title=${encodeURIComponent(`Test ${a} ${va} with ${b} ${vb}`)}&versions=${encodeURIComponent(`${a}==${va}\n${b}==${vb}`)}`;
 
-interface Shown { a: string; b: string; va: string; vb: string; result: Result; asked?: [string, string]; onGrid?: boolean }
-function answer({ a, b, va, vb, result, asked, onGrid }: Shown) {
+interface Shown { a: string; b: string; va: string; vb: string; result: Result; asked?: [string, string]; onGrid?: boolean; /** We never test these two together. */ strangers?: boolean }
+function answer({ a, b, va, vb, result, asked, onGrid, strangers }: Shown) {
   const { verdict, fix = [], error, reason, step, tested, near = {}, causes = [] } = result;
   const pins = [`${a}==${va}`, `${b}==${vb}`];
   const card = el('section', { class: 'answer', 'data-v': verdict }, el('span', { class: 'tag', 'data-v': verdict }, names[verdict]), el('h3', {}, `${a} ${asked?.[0] ?? va} with ${b} ${asked?.[1] ?? vb}`));
@@ -53,7 +53,8 @@ function answer({ a, b, va, vb, result, asked, onGrid }: Shown) {
   for (const set of allowed) card.append(command(`uv pip install ${set.map((p) => `"${p}"`).join(' ')}`));
   const links = el('p', { class: 'links' });
   if (error && verdict !== 'unknown') links.append(el('a', { href: `${base}/errors/${error}/` }, 'See the error and the proof'));
-  if (!onGrid) links.append(el('a', { href: `${base}/pairs/${a}-${b}/${tested ? `#${va}+${vb}` : ''}` }, `All ${a} and ${b} versions`));
+  if (strangers) links.append(...[a, b].map((name) => el('a', { href: `${base}/libraries/${name}/` }, `See what ${name} works with`)));
+  else if (!onGrid) links.append(el('a', { href: `${base}/pairs/${a}-${b}/${tested ? `#${va}+${vb}` : ''}` }, `All ${a} and ${b} versions`));
   if (onGrid && (verdict === 'works' || verdict === 'fixable')) {
     const button = el('button', { type: 'button', class: 'plain' }, 'Download the exact versions');
     button.addEventListener('click', () => download(a, b, va, vb));
@@ -185,6 +186,13 @@ async function check(text: string): Promise<HTMLElement[]> {
     else if (refused) found.push({ a, b, va, vb, asked, result: { ...refused, tested: '' } });
     else missing.push({ a, b, asked, near });
   }));
+  const others = othersIn(pins, index);
+  const { asks } = others.length ? await get<{ asks: Asks }>('asks.json') : { asks: {} };
+  for (const two of others) {
+    const reason = apart(asks, two);
+    const [[a, va], [b, vb]] = Object.entries(two);
+    if (reason) found.push({ a, b, va, vb, result: { verdict: 'conflict', reason, tested: '' }, strangers: true });
+  }
   const place = (item: { a: string; b: string }) => index.pairs.findIndex(({ a, b }) => a === item.a && b === item.b);
   found.sort((x, y) => order.indexOf(x.result.verdict) - order.indexOf(y.result.verdict) || place(x) - place(y));
   missing.sort((x, y) => place(x) - place(y));

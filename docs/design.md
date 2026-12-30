@@ -73,6 +73,8 @@ A list without exact versions, or a question such as "which torch works with tra
 There the website looks for the newest versions where every pair in the list passed. If one of our working sets has all
 of them, that set is the answer. Libraries that we never test with each other can still get in each other's way, so
 `data/asks.json` holds all that every tested release asks for, and two releases that cannot meet are never offered.
+The website and the command also use it for lists with exact versions: langchain 1.7.1 with langgraph 1.0.10 is "Will
+not install", although that pair has no tests of its own.
 
 A release also has files only for some Python versions and systems. `pythons.py` reads the names of those files from
 PyPI for every release, so that "No matching distribution found" gets an answer too: which Python to use, or which

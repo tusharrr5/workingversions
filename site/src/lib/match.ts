@@ -293,11 +293,13 @@ export function around(cells: Record<string, Tested>, asked: Asked, beside = new
 
 /** What every tested release asks for: library, version, package, rule. */
 export type Asks = Record<string, Record<string, Record<string, string>>>;
-/** Whether the packages themselves keep two releases apart. It also knows this for libraries that we never test together. */
-export function apart(asks: Asks, [x, vx]: string[], [y, vy]: string[]): boolean {
-  const [mine, theirs] = [asks[x]?.[vx] ?? {}, asks[y]?.[vy] ?? {}];
-  if ((mine[y] && allows(vy, mine[y]) === false) || (theirs[x] && allows(vx, theirs[x]) === false)) return true;
-  return Object.keys(mine).some((third) => theirs[third] && clash(mine[third], theirs[third]));
+/** Why the packages themselves keep two releases apart, also for libraries that we never test together. */
+export function apart(asks: Asks, versions: Asked): string {
+  const plain = Object.fromEntries(Object.entries(versions).map(([name, version]) => [name, version.split('+')[0]]));
+  const [a, b] = Object.keys(plain);
+  const [mine, theirs] = [a, b].map((name) => asks[name]?.[plain[name]] ?? {});
+  const through = Object.fromEntries(Object.keys(mine).sort().filter((third) => theirs[third]).map((third) => [third, { [a]: { [plain[a]]: mine[third] }, [b]: { [plain[b]]: theirs[third] } }]));
+  return forbids({ [a]: { [plain[a]]: mine[b] }, [b]: { [plain[b]]: theirs[a] }, through } as Needs, plain).reason;
 }
 
 type Pair = { a: string; b: string; cells: Record<string, Tested>; needs: Needs };
@@ -315,7 +317,7 @@ export function choose(rules: Record<string, string>, tested: Record<string, str
   const passes = (name: string) => pairs.filter(({ a, b }) => (a === name || b === name) && a in set && b in set).every(({ a, b, cells, needs }) => {
     const key = how === 'close' ? lookUp(cells, { [a]: set[a], [b]: set[b] }, needs).key : `${set[a]}|${set[b]}`;
     return key !== undefined && (cells[key]?.verdict === 'works' || (how === 'pinned' && cells[key]?.verdict === 'fixable' && Boolean(cells[key].fix?.length)));
-  }) && Object.keys(set).every((other) => other === name || !apart(asks, [name, set[name]], [other, set[other]]));
+  }) && Object.keys(set).every((other) => other === name || !apart(asks, { [name]: set[name], [other]: set[other] }));
   const place = (i: number): boolean => {
     if (i === names.length) return extras(set, pairs).every((pin) => {
       const [, name, rule] = /^([\w.-]+)(.*)$/.exec(pin)!;
@@ -362,6 +364,11 @@ export function satisfies(version: string, rule: string): boolean {
 }
 
 /** The pairs we test that are both in the list, with the versions it gives. */
+/** Every two libraries of a list that we never test together. */
+export function othersIn(pins: Pin[], index: Index): Asked[] {
+  const have = Object.keys(index.libraries).flatMap((name) => pins.filter((pin) => pin.name === name).slice(0, 1));
+  return have.flatMap((x, i) => have.slice(i + 1).filter((y) => !index.pairs.some(({ a, b }) => (a === x.name && b === y.name) || (a === y.name && b === x.name))).map((y) => ({ [x.name]: x.version, [y.name]: y.version })));
+}
 export function pairsIn(pins: Pin[], index: Index) {
   const has = new Map(pins.map((pin) => [pin.name, pin.version]));
   return index.pairs.filter(({ a, b }) => has.has(a) && has.has(b)).map(({ a, b }) => ({ a, b, asked: [has.get(a)!, has.get(b)!] as [string, string] }));
