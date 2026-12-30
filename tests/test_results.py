@@ -214,7 +214,7 @@ def test_the_reply_to_a_request_says_what_happened(tmp_path, capsys):
     said = []
     for a in ("1.0", "2.0"):
         (tmp_path / "plan.json").write_text(json.dumps([[{"pair": "app--tool", "a": a, "b": "1.0"}]]))
-        assert main(["lab", "answer", "--plan", str(tmp_path / "plan.json"), "--data", str(tmp_path)]) == 0
+        assert main(["lab", "--data", str(tmp_path), "answer", "--plan", str(tmp_path / "plan.json")]) == 0
         said.append(capsys.readouterr().out)
     assert "REFUSED app 1.0 with tool 1.0" in said[0] and "app 1.0 needs tool<1." in said[0]
     assert "BREAKS  app 2.0 with tool 1.0" in said[1] and "started with tool 1.0" in said[1]
