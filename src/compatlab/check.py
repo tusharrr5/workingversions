@@ -183,7 +183,7 @@ def write_out(report: dict) -> str:
         for cause in result.get("causes") or []:
             if result["verdict"] == "breaks" and cause.get("started"):
                 lines.append(f"        started with {cause['package']} {cause['first_bad']}")
-        if result["verdict"] == "unknown" and result.get("reason"):
+        if result["verdict"] in ("unknown", "conflict") and result.get("reason"):
             lines.append(f"        {result['reason']}")
         for name, version in near.items():
             kept = " ".join(f"{other} {v}" for other, v in asked.items() if other != name)

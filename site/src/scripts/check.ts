@@ -37,7 +37,7 @@ function answer({ a, b, va, vb, result, asked, onGrid }: Shown) {
   }
   const culprit = causes.find((cause) => cause.started);
   if (verdict === 'breaks') card.append(el('p', {}, `They install, then fail when you ${step}. ${culprit ? `This started with ${culprit.package} ${culprit.first_bad}. ` : ''}No extra pin fixes it.`));
-  if (verdict === 'conflict') card.append(el('p', {}, 'The installer refuses this set, because the two packages ask for different versions of something.'), el('p', { class: 'soft' }, reason ?? ''));
+  if (verdict === 'conflict') card.append(el('p', {}, 'The installer refuses this set.'), el('p', {}, reason ?? ''));
   if (verdict === 'unknown') card.append(el('p', {}, error ? 'This set failed our test, but we cannot blame the pair.' : 'We could not test this set fairly, so we make no claim.'), el('p', { class: 'soft' }, reason ?? ''));
   if (verdict === 'breaks' || verdict === 'conflict' || verdict === 'unknown') {
     const blamed = causes.map((cause) => cause.package);
@@ -117,6 +117,8 @@ if (form) {
     button.disabled = true;
     try { place.replaceChildren(...(await check(box.value))); } catch { place.replaceChildren(note('We could not load the test results', el('p', {}, 'Check your connection and press Check again.'))); }
     button.disabled = false;
+    const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    place.firstElementChild?.scrollIntoView({ block: 'nearest', behavior: calm ? 'auto' : 'smooth' });
   };
   form.addEventListener('submit', (event) => { event.preventDefault(); void go(); });
   box.addEventListener('keydown', (event) => { if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) void go(); });

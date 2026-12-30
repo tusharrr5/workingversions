@@ -4,8 +4,9 @@ import json
 from pathlib import Path
 
 import compatlab
+from compatlab.cli import main
 from compatlab.releases import Release
-from compatlab.results import choose_versions, lessons, load, merge, plan, read_request
+from compatlab.results import choose_versions, in_short, lessons, load, merge, plan, read_request
 
 CATALOG = {
     "libraries": {"app": {}, "tool": {}},
@@ -169,3 +170,51 @@ def test_every_test_named_in_the_catalog_exists():
         assert f"def {item['probe']}(" in probes
     for pair in catalog["pairs"]:
         assert {pair["a"], pair["b"]} <= set(catalog["libraries"])
+
+
+def test_says_in_one_sentence_why_the_installer_refuses(tmp_path):
+    direct = (
+        "Because gradio==5.50.0 depends on huggingface-hub>=0.33.5,<2.0 and you require gradio==5.50.0, we can "
+        "conclude that you require huggingface-hub>=0.33.5,<2.0. And because you require huggingface-hub==0.23.4, we "
+        "can conclude that your requirements are unsatisfiable."
+    )
+    assert in_short(direct, "gradio", "5.50.0", "huggingface-hub", "0.23.4") == (
+        "gradio 5.50.0 needs huggingface-hub>=0.33.5,<2.0."
+    )
+    build = (
+        "Because torchvision==0.19.1 has no wheels with a matching platform tag (e.g., `manylinux_2_39_x86_64`) and "
+        "torchvision==0.19.1+cpu depends on torch==2.4.1, we can conclude that torchvision>=0.19.1,<=0.19.1+cpu "
+        "depends on torch==2.4.1. And because you require torch==2.2.2"
+    )
+    assert in_short(build, "torch", "2.2.2", "torchvision", "0.19.1") == "torchvision 0.19.1 needs torch==2.4.1."
+    third = (
+        "Because langchain-core==0.1.53 depends on langsmith>=0.1.0,<0.2.0 and langchain==0.0.354 depends on "
+        "langsmith>=0.0.77,<0.1.0, we can conclude that langchain==0.0.354 and langchain-core==0.1.53 are incompatible."
+    )
+    assert in_short(third, "langchain", "0.0.354", "langchain-core", "0.1.53") == (
+        "langchain 0.0.354 needs langsmith>=0.0.77,<0.1.0, but langchain-core 0.1.53 needs langsmith>=0.1.0,<0.2.0."
+    )
+    other = "Because trl==1.20.0 depends on one of: transformers>=4.56.2,<5.25.0 transformers>5.25.0 and you require"
+    assert in_short(other, "transformers", "4.38.2", "trl", "1.20.0") == ""
+    older = "Because gradio==5.0.0 depends on huggingface-hub>=0.25.1 and you require something else"
+    assert in_short(older, "gradio", "5.50.0", "huggingface-hub", "0.23.4") == ""  # it is about another version
+
+    why = "Because tool==1.0 depends on app>=2 and you require tool==1.0, we can conclude"
+    merge(CATALOG, tmp_path, [result("1.0", "1.0", "conflict", reason=why)])
+    assert cells(tmp_path)["1.0|1.0"]["why"] == "tool 1.0 needs app>=2."
+
+
+def test_the_reply_to_a_request_says_what_happened(tmp_path, capsys):
+    cause = {"package": "tool", "last_good": "0.9", "first_bad": "1.0", "released": "2024-02-02"}
+    found = [
+        result("1.0", "1.0", "conflict", reason="Because app==1.0 depends on tool<1 and you require app==1.0, we can"),
+        result("2.0", "1.0", "breaks", error=FAILED, step="import", causes=[{**cause, "error": "ImportError: no x"}]),
+    ]
+    merge(CATALOG, tmp_path, found)
+    said = []
+    for a in ("1.0", "2.0"):
+        (tmp_path / "plan.json").write_text(json.dumps([[{"pair": "app--tool", "a": a, "b": "1.0"}]]))
+        assert main(["lab", "answer", "--plan", str(tmp_path / "plan.json"), "--data", str(tmp_path)]) == 0
+        said.append(capsys.readouterr().out)
+    assert "REFUSED app 1.0 with tool 1.0" in said[0] and "app 1.0 needs tool<1." in said[0]
+    assert "BREAKS  app 2.0 with tool 1.0" in said[1] and "started with tool 1.0" in said[1]

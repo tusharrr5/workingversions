@@ -12,7 +12,7 @@ function read<T>(path: string, fallback: T): T {
 export interface Cause { package: string; last_good: string; first_bad: string; released: string; error: string }
 export interface Step { action: string; result: string; pins?: string[] }
 export interface Cell {
-  verdict: Verdict; raw: string; tested: string; lock?: string; fixed_lock?: string; reason?: string;
+  verdict: Verdict; raw: string; tested: string; lock?: string; fixed_lock?: string; reason?: string; why?: string;
   step?: string; error?: string; fix?: string[]; causes?: Cause[]; trace?: Step[]; run?: string;
   ranks?: { rules?: number[]; model?: number[] };
 }

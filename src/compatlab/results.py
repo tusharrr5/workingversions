@@ -369,6 +369,21 @@ def _remember_recipe(recipe: dict, entry: dict) -> dict:
     return {"history": [entry, *history][:60]}
 
 
+def in_short(reason: str, a: str, va: str, b: str, vb: str) -> str:
+    """The installer explains a refusal in several long sentences. Say it in one, or nothing if we are not sure."""
+    needs = {}
+    for name, version in ((a, va), (b, vb)):
+        asks = rf"(?<![\w.-]){re.escape(name)}[=>]={re.escape(version)}(?:\+\w+)? depends on ([\w.-]+)([<>=!~][^\s]*)"
+        if found := re.search(asks, reason):
+            needs[name] = (f"{name} {version}", found[1], found[2].rstrip(",."))
+    for name, other in ((a, b), (b, a)):
+        if name in needs and needs[name][1] == other:
+            return f"{needs[name][0]} needs {other}{needs[name][2]}."
+    if len(needs) == 2 and needs[a][1] == needs[b][1]:
+        return " but ".join(f"{who} needs {what}{which}," for who, what, which in needs.values()).rstrip(",") + "."
+    return ""
+
+
 def be_fair(pairs: dict) -> None:
     """Blame a pair only if both versions passed this same test in some other set, or the agent found the release."""
     proven = set()
@@ -382,6 +397,8 @@ def be_fair(pairs: dict) -> None:
             a, b = key.split("|")
             fair = bool(cell.get("causes")) or {(pair["probe"], pair["a"], a), (pair["probe"], pair["b"], b)} <= proven
             cell["verdict"] = "unknown" if cell["raw"] == "breaks" and not fair else cell["raw"]
+            if cell["raw"] == "conflict" and (why := in_short(cell.get("reason", ""), pair["a"], a, pair["b"], b)):
+                cell["why"] = why
             if cell["raw"] == "breaks":
                 alone = [f"{n} {v}" for n, v in ((pair["a"], a), (pair["b"], b)) if (pair["probe"], n, v) not in proven]
                 cell["reason"] = "" if fair else f"{' and '.join(alone)} failed this test in every set we tried."

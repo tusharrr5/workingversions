@@ -85,7 +85,10 @@ def lab_commands(argv: list[str]) -> int:
             print("The test did not finish, so there is no answer yet. It will be tried again.")
             return 1
         url = f"{check.SITE}/pairs/{a}-{b}/#{job['a']}+{job['b']}"
-        result = {**cell, "asked": {a: job["a"], b: job["b"]}, "url": url}
+        known = json.loads((options.data / "errors.json").read_text())["errors"].get(cell.get("error"), {})
+        causes = [{**c, "started": c["error"] == known.get("signature")} for c in cell.get("causes") or []]
+        reason = cell.get("why") or cell.get("reason")
+        result = {**cell, "causes": causes, "reason": reason, "asked": {a: job["a"], b: job["b"]}, "url": url}
         print("```\n" + check.write_out({"results": [result], "not_tested": []}) + "\n```")
         print(f"[See the full result]({url}). The page updates a few minutes after this comment.")
     return 0

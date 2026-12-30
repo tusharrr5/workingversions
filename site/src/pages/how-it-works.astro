@@ -34,6 +34,7 @@ const proven = allCells.filter((cell) => cell.verdict === 'fixable' && cell.fix?
     <li>It compares the two sets. Often 20 or more packages changed, so a small language model reads the error and says which ones to try first.</li>
     <li>It puts packages back in halves until it has the smallest group that matters, then searches the releases for the exact one that broke it.</li>
     <li>It proves the fix in a new, empty environment. Only then is the fix published.</li>
+    <li>If nothing around your two versions helps, it swaps the newer one for an older release and searches again. Then the answer is which release to stay below.</li>
   </ol>
   <p>The model only decides the order of the tests. A wrong guess costs time and can never put a wrong fix on this site. It has proven {number(proven)} fixes so far and traced {breakages.length} releases that broke something, behind {seen.length} different errors.</p>
   {ranked.length >= 5 && <>
@@ -44,6 +45,7 @@ const proven = allCells.filter((cell) => cell.verdict === 'fixable' && cell.fix?
   <h2>What keeps wrong answers out</h2>
   <ul>
     <li>A failure has to happen twice in new environments before it counts.</li>
+    <li>A release is only named after we have run it and seen it fail, and seen the version before it pass.</li>
     <li>A pair is only marked as broken when both versions pass the same test with some other version. If one of them fails with everything, the pair is not to blame.</li>
     <li>Network trouble, full disks and timeouts never count against a version.</li>
     <li>When a new release changes what gets installed, the set is tested again.</li>
