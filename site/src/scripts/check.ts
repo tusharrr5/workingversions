@@ -1,6 +1,6 @@
 /** The checker on the home page and the clickable grids. */
-import { findErrors, inWords, lookUp, looseNames, notFound, ownIndex, pairsIn, pythonHelp, pythonLines, readVersions, remedy, settle, type Around, type Index, type KnownError, type Needs, type NotFound, type Pin, type Python, type Result, SYSTEMS, normal } from '../lib/match.ts';
-import { names, order } from '../lib/words.ts';
+import { allows, choose, closest, compare, extras, findErrors, inWords, lookUp, looseNames, notFound, ownIndex, pairsIn, perLine, pythonHelp, pythonLines, readVersions, remedy, ruleOf, settle, type Around, type Asks, type Index, type KnownError, type Needs, type NotFound, type Pin, type Python, type Result, SYSTEMS, normal } from '../lib/match.ts';
+import { list, names, order } from '../lib/words.ts';
 
 const { base = '', repo = '', build = '' } = document.body.dataset;
 const files = new Map<string, Promise<any>>();
@@ -113,6 +113,54 @@ function untested(sets: { a: string; b: string; asked: [string, string]; near?: 
   return el('section', { class: 'answer' }, el('span', { class: 'tag', 'data-v': 'unknown' }, 'Not tested yet'), ...rows.flat(), el('p', { class: 'soft' }, 'If you ask for a test, the agent runs it and replies on GitHub, usually within a few minutes.'));
 }
 
+interface Recipe { slug: string; title: string; tested: string; install: string[] }
+/** Libraries without an exact version. We cannot check those, but we can say which versions passed together. */
+async function unpinned(text: string, loose: string[], pins: Pin[], index: Index) {
+  const card = note(`No exact version for ${loose.join(', ')}`);
+  const say = (soft: boolean, ...words: Child[]) => card.append(el('p', soft ? { class: 'soft' } : {}, ...words));
+  // What somebody already has comes first, so that the rest has to fit it.
+  const rules: Record<string, string> = {};
+  const others: string[] = [];
+  for (const { name, version } of pins.filter((pin) => pin.name in index.libraries)) {
+    const [tested = version] = closest(version, index.libraries[name]);
+    rules[name] = `==${tested.split('+')[0]}`;
+    if (compare(tested, version)) others.push(`We tested ${name} ${tested}, not ${version}.`);
+  }
+  for (const name of loose) rules[name] = ruleOf(text, name);
+  const wanted = Object.keys(rules);
+  const ours = index.pairs.filter(({ a, b }) => a in rules && b in rules);
+  const alone = wanted.filter((name) => !ours.some(({ a, b }) => a === name || b === name));
+  const readable = wanted.every((name) => !rules[name] || allows('1.0.0', rules[name]) !== undefined);
+  if (ours.length && readable) {
+    const [{ recipes }, { asks }, ...pairs] = await Promise.all([get<{ recipes: Recipe[] }>('recipes.json'), get<{ asks: Asks }>('asks.json'), ...ours.map(async ({ a, b }) => ({ a, b, ...(await get<{ cells: Record<string, Result>; needs: Needs }>(`pairs/${a}--${b}.json`)) }))]);
+    const fits = (pin: string) => { const [name, version] = pin.split('=='); return name in rules && (!rules[name] || allows(version, rules[name])); };
+    const whole = wanted.length > 2 ? recipes.filter((recipe) => recipe.tested && recipe.install.filter(fits).length === wanted.length).sort((x, y) => x.install.length - y.install.length)[0] : undefined;
+    const linked = Object.fromEntries(wanted.filter((name) => !alone.includes(name)).map((name) => [name, rules[name]]));
+    const exact = whole ? undefined : choose(linked, index.libraries, pairs, asks);
+    const install = (set: Record<string, string> = {}) => Object.entries(set).map(([name, version]) => `${name}==${version}`);
+    const pinned = whole || exact ? undefined : choose(linked, index.libraries, pairs, asks, 'pinned');
+    const close = whole || exact || pinned ? undefined : choose(linked, index.libraries, pairs, asks, 'close');
+    const extra = pinned ? extras(pinned, pairs) : [];
+    const set = whole ? whole.install.filter(fits) : install(exact ?? pinned ?? close);
+    if (set.length) {
+      say(false, `So we looked for the newest versions ${set.length === 2 || whole ? 'that passed our test together' : 'where every pair passed our test'}:`);
+      card.append(command(`uv pip install ${[...set, ...extra].map((pin) => `"${pin}"`).join(' ')}`));
+      if (extra.length) say(true, `They need ${list(extra)}. Without ${extra.length > 1 ? 'these pins' : 'this pin'} they install, then fail.`);
+      if (whole) say(true, `They passed on ${whole.tested}, as part of the set `, el('a', { href: `${base}/recipes/${whole.slug}/` }, whole.title), '.');
+      else if (close) say(true, 'For some of these we ran a close version and not exactly this one.');
+      if (others.length) say(true, others.join(' '));
+    } else {
+      const fresh = install(pins.length ? choose(Object.fromEntries(Object.keys(linked).map((name) => [name, loose.includes(name) ? rules[name] : ''])), index.libraries, pairs, asks) : undefined);
+      say(false, `We have no versions where every pair of your list passed.${fresh.length ? ' If you may change what you have, this is the newest set that did:' : ''}`);
+      if (fresh.length) card.append(command(`uv pip install ${fresh.map((pin) => `"${pin}"`).join(' ')}`));
+    }
+    if (alone.length) say(true, `We do not test ${alone.join(' or ')} with the rest of your list.`);
+  } else say(false, 'Your list gives a range or no version there, so we did not check it.');
+  say(false, 'To check what you really have, paste the output of pip freeze.');
+  if (wanted.length === 1) card.append(el('p', { class: 'links' }, el('a', { href: `${base}/libraries/${wanted[0]}/` }, `See what ${wanted[0]} works with`)));
+  return card;
+}
+
 async function check(text: string): Promise<HTMLElement[]> {
   const [index, book] = await Promise.all([get<Index>('index.json'), get<{ errors: KnownError[] }>('errors.json')]);
   const pins: Pin[] = readVersions(text, Object.keys(index.libraries));
@@ -143,14 +191,15 @@ async function check(text: string): Promise<HTMLElement[]> {
   const fine = found.filter((item) => item.result.verdict === 'works');
   cards.push(...found.filter((item) => item.result.verdict !== 'works' || found.length < 3).map(answer));
   if (found.length >= 3 && fine.length) {
-    cards.push(el('section', { class: 'answer', 'data-v': 'works' }, el('span', { class: 'tag', 'data-v': 'works' }, fine.length === found.length ? 'All of it works' : fine.length === 1 ? '1 pair works' : `${fine.length} pairs work`),
+    cards.push(el('section', { class: 'answer', 'data-v': 'works' }, el('span', { class: 'tag', 'data-v': 'works' }, fine.length === 1 ? '1 pair works' : `${fine.length === found.length && !missing.length ? 'All ' : ''}${fine.length} pairs work`),
       el('ul', {}, ...fine.map(({ a, b, va, vb, asked: [x, y] = [va, vb] }) => el('li', {}, `${a} ${x} with ${b} ${y}`, (x !== va || y !== vb) && el('span', { class: 'soft' }, `, based on our test of ${a} ${va} with ${b} ${vb}`))))));
   }
   if (missing.length) cards.push(untested(missing.slice(0, 8)));
-  const loose = looksLikeError ? [] : looseNames(text, Object.keys(index.libraries), pins);
-  if (loose.length) cards.push(note(`No exact version for ${loose.join(', ')}`, el('p', {}, 'Your list gives a range or no version there, so we did not check it. Paste the output of pip freeze to check what you really have.')));
+  const lines = perLine(text, Object.keys(index.libraries));
+  const loose = looksLikeError ? [] : looseNames(lines, Object.keys(index.libraries), pins);
+  if (loose.length) cards.push(await unpinned(lines, loose, pins, index));
   if (!cards.length) {
-    cards.push(pins.length ? note('We need two libraries that we test together', el('p', {}, `We read ${pins.map((p) => `${p.name} ${p.version}`).join(', ')}. Add another library, such as torch or transformers.`), el('p', {}, el('a', { href: `${base}/pairs/` }, 'See every pair we test')))
+    cards.push(pins.length ? note('We need two libraries that we test together', el('p', {}, `We read ${pins.map((p) => `${p.name} ${p.version}`).join(', ')}. Add another library, such as torch or transformers.`), el('p', {}, pins.length === 1 && pins[0].name in index.libraries ? el('a', { href: `${base}/libraries/${pins[0].name}/` }, `See what ${pins[0].name} works with`) : el('a', { href: `${base}/pairs/` }, 'See every pair we test')))
       : note(looksLikeError ? 'We have not seen this error in our tests' : 'We could not find any versions in that', el('p', {}, looksLikeError ? 'Paste your versions as well, from pip freeze, and we can check those.' : 'Try something like "transformers 4.44.2, huggingface-hub 2.8.0", or paste your requirements file.')));
   }
   return cards;

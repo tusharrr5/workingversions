@@ -1,5 +1,5 @@
 /** The free JSON API: plain files, so it is fast and never goes down on its own. */
-import { axes, brand, breakages, good, headline, latestDay, libraries, locksOf, near, needsOf, newest, pairs, problem, publicPin, pythonsOf, recipes, seen, started } from '../../../lib/data.ts';
+import { asksOf, axes, brand, breakages, good, headline, latestDay, libraries, locksOf, near, needsOf, newest, pairs, problem, publicPin, pythonsOf, recipes, seen, started } from '../../../lib/data.ts';
 import { compare } from '../../../lib/match.ts';
 
 const about = { updated: latestDay, python: '3.12', platform: 'linux-x86_64, CPU build of PyTorch', license: 'CC-BY-4.0', source: `https://github.com/${brand.repo}` };
@@ -21,6 +21,7 @@ export function getStaticPaths() {
       errors: seen.map((p) => ({ slug: p.slug, message: headline(p), fix: p.fixes[0]?.fix ?? [], started_with: started(p), causes: p.fixes[0]?.causes ?? [], sets: p.sets.length })),
     },
     recipes: { ...about, recipes: recipes.map((r) => ({ slug: r.slug, title: r.title, tested: r.good?.tested ?? '', install: r.main, lock: r.lock })) },
+    asks: { ...about, asks: asksOf },
     broken: { ...about, releases: breakages.map((b) => ({ ...b, errors: [...b.errors], pairs: [...b.pairs] })) },
   };
   for (const pair of pairs) {

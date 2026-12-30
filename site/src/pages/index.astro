@@ -14,6 +14,7 @@ const examples = [
   trouble && [`${star.a} with ${star.b}`, trouble[0].split('|').map((v, i) => `${i ? star.b : star.a} ${v}`).join(', ')],
   seen[0] && ['an error message', headline(seen[0])],
   recipes[0]?.good && ['a requirements file', recipes[0].main.join('\n')],
+  trouble && ['a question', `Which ${star.b} works with ${star.a} ${trouble[0].split('|')[0]}?`],
 ].filter(Boolean) as [string, string][];
 const description = 'Paste your requirements or an error and see which versions of PyTorch, Transformers, PEFT, LangChain and other AI libraries really work together.';
 const schema = [
@@ -27,7 +28,7 @@ const schema = [
   <form class="checker" data-checker>
     <label for="versions">Your versions or error message</label>
     <textarea id="versions" name="q" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder={'transformers==4.44.2\nhuggingface-hub==2.8.0'}></textarea>
-    <div><span class="soft">Works with requirements.txt, pip freeze and tracebacks. Nothing leaves your browser.</span><button class="button" type="submit">Check</button></div>
+    <div><span class="soft">Works with requirements.txt, pip freeze, tracebacks and short questions. Nothing leaves your browser.</span><button class="button" type="submit">Check</button></div>
   </form>
   {examples.length > 0 && <p class="examples"><span class="soft">Try</span>{examples.map(([name, text]) => <button type="button" class="plain" data-example={text}>{name}</button>)}</p>}
   <div class="answers" data-results aria-live="polite"></div>

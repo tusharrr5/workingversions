@@ -47,10 +47,25 @@ export function readVersions(pasted: string, known: string[]): Pin[] {
 /** Libraries that a list names without an exact version, so nobody can say which one gets installed. */
 export function looseNames(text: string, known: string[], pins: Pin[]): string[] {
   if (text.includes('[[package]]')) return []; // a lock file: everything has an exact version
-  const lines = text.replace(/(^|\s)#.*/g, '$1');
-  // [^\S\n] is a space within one line: with \s, a text with thousands of empty lines would freeze the page.
-  const entry = (name: string) => new RegExp(`(?:^[^\\S\\n]*(?:-[^\\S\\n]*)?|["'])${spelled(name)}(?:\\[[^\\]]*\\])?[^\\S\\n]*(?:[<>~^!=@;,"']|$)`, 'im');
-  return known.filter((name) => !pins.some((pin) => pin.name === name) && entry(name).test(lines));
+  return known.filter((name) => !pins.some((pin) => pin.name === name) && entry(text, name));
+}
+/** The place where a list names a library, with the rule behind the name. */
+// [^\S\n] is a space within one line: with \s, a text with thousands of empty lines would freeze the page.
+const entry = (text: string, name: string) => new RegExp(`(?:^[^\\S\\n]*(?:-[^\\S\\n]*)?|["'])${spelled(name)}(?:\\[[^\\]]*\\])?[^\\S\\n]*(?:([<>~^!=][^\\n;"'@]*)|[@;,"']|$)`, 'im').exec(text.replace(/(^|\s)#.*/g, '$1'));
+/** What a list asks for from a library without an exact version, such as ">=2.0,<3". */
+export const ruleOf = (text: string, name: string) => (entry(text, name)?.[1] ?? '').replace(/\s|,\s*$/g, '')
+  .replace(/~=((?:\d+\.)*)(\d+)\.(\d+)(?=,|$)/g, (_, start, last, end) => `>=${start}${last}.${end},<${start}${Number(last) + 1}`);
+/** A pip command, or a question in one line such as "torch for transformers 4.44.2": every library gets a line. */
+export function perLine(text: string, known: string[]): string {
+  const all = [...known, ...Object.keys(NICKNAMES)].sort((x, y) => y.length - x.length);
+  const spread = (line: string) => {
+    const found: string[] = [];
+    let rest = line;
+    for (const name of all) rest = rest.replace(new RegExp(`(?<![\\w.-])${spelled(name)}(?![\\w-])(?:\\[[^\\]]*\\])?(${RULE})?`, 'gi'), (_, rule = '') => { found.push(normal(name) + rule); return ' '; });
+    return found.length ? found.join('\n') : line;
+  };
+  const lines = text.trim().split('\n');
+  return lines.map((line) => (line.length < 300 && (lines.length === 1 || /\bpip3? install\s/.test(line)) ? spread(line) : line)).join('\n');
 }
 
 const [SIGN, NUMBER] = ['(?:==|>=|<=|!=|~=|<|>)', '[0-9][0-9A-Za-z+*]*(?:\\.[0-9A-Za-z*][0-9A-Za-z+*]*)*'];
@@ -274,6 +289,49 @@ export function around(cells: Record<string, Tested>, asked: Asked, beside = new
   else if (sets.every((set) => set.verdict === 'breaks' || set.verdict === 'conflict')) answer.verdict = 'breaks';
   else if (sets.every((set) => set.verdict === 'fixable') && fixes.length === 1 && fixes[0]) Object.assign(answer, { verdict: 'fixable', fix: sets[0].fix });
   return answer;
+}
+
+/** What every tested release asks for: library, version, package, rule. */
+export type Asks = Record<string, Record<string, Record<string, string>>>;
+/** Whether the packages themselves keep two releases apart. It also knows this for libraries that we never test together. */
+export function apart(asks: Asks, [x, vx]: string[], [y, vy]: string[]): boolean {
+  const [mine, theirs] = [asks[x]?.[vx] ?? {}, asks[y]?.[vy] ?? {}];
+  if ((mine[y] && allows(vy, mine[y]) === false) || (theirs[x] && allows(vx, theirs[x]) === false)) return true;
+  return Object.keys(mine).some((third) => theirs[third] && clash(mine[third], theirs[third]));
+}
+
+type Pair = { a: string; b: string; cells: Record<string, Tested>; needs: Needs };
+/** The extra pins that the pairs of this set need, such as numpy<2. */
+export const extras = (set: Record<string, string>, pairs: Pair[]) => [...new Set(pairs.filter(({ a, b }) => a in set && b in set).flatMap(({ a, b, cells }) => cells[`${set[a]}|${set[b]}`]?.fix ?? []))];
+/**
+ * Versions for a whole list, as new as possible, where every pair that we test has passed. A rule is what the list
+ * asks for, and an empty one fits everything. "pinned" also takes sets that pass with extra pins, and "close" those
+ * where we ran the same minor release.
+ */
+export function choose(rules: Record<string, string>, tested: Record<string, string[]>, pairs: Pair[], asks: Asks = {}, how: 'passed' | 'pinned' | 'close' = 'passed'): Record<string, string> | undefined {
+  const names = Object.keys(rules);
+  const set: Record<string, string> = {};
+  let steps = 0;
+  const passes = (name: string) => pairs.filter(({ a, b }) => (a === name || b === name) && a in set && b in set).every(({ a, b, cells, needs }) => {
+    const key = how === 'close' ? lookUp(cells, { [a]: set[a], [b]: set[b] }, needs).key : `${set[a]}|${set[b]}`;
+    return key !== undefined && (cells[key]?.verdict === 'works' || (how === 'pinned' && cells[key]?.verdict === 'fixable' && Boolean(cells[key].fix?.length)));
+  }) && Object.keys(set).every((other) => other === name || !apart(asks, [name, set[name]], [other, set[other]]));
+  const place = (i: number): boolean => {
+    if (i === names.length) return extras(set, pairs).every((pin) => {
+      const [, name, rule] = /^([\w.-]+)(.*)$/.exec(pin)!;
+      const wanted = Object.entries(set).map(([library, version]) => asks[library]?.[version]?.[name]);
+      return (!(name in set) || allows(set[name], rule) === true) && !wanted.some((other) => other && clash(other, rule));
+    });
+    for (const version of [...tested[names[i]]].sort((x, y) => compare(y, x))) {
+      if (rules[names[i]] && !allows(version, rules[names[i]])) continue;
+      if (++steps > 4000) return false;
+      set[names[i]] = version;
+      if (passes(names[i]) && place(i + 1)) return true;
+      delete set[names[i]];
+    }
+    return false;
+  };
+  return place(0) ? set : undefined;
 }
 
 /** How often lookUp() is right without a test: hide every tested version once and compare with the real result. */

@@ -49,6 +49,7 @@ def lab_commands(argv: list[str]) -> int:
         releases = Releases()
         results.refresh(catalog, options.data, releases)
         print(f"Read what {needs.refresh(catalog, options.data, releases)} new releases ask for", file=sys.stderr)
+        needs.ask_all(catalog, options.data)
         pythons.refresh(catalog, options.data, releases)
         pythons.newest(catalog, options.data)
     elif options.command == "plan":

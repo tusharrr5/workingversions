@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { allows, around, clash, closest, find, findErrors, inWords, lookUp, looseNames, measure, notFound, ownIndex, pairsIn, pythonHelp, pythonLines, readVersions, remedy, settle } from '../src/lib/match.ts';
+import { allows, apart, around, choose, clash, closest, extras, find, findErrors, inWords, lookUp, looseNames, measure, notFound, ownIndex, pairsIn, perLine, pythonHelp, pythonLines, readVersions, remedy, ruleOf, settle } from '../src/lib/match.ts';
 
 const cases = JSON.parse(readFileSync(new URL('../../tests/cases.json', import.meta.url), 'utf8'));
 const pins = (map: Record<string, string>) => Object.entries(map).map(([name, version]) => ({ name, version }));
@@ -50,6 +50,45 @@ test('measures its own guesses', () => {
 test('names what has no exact version', () => {
   const known = Object.keys(cases.index.libraries);
   for (const [text, expected] of cases.loose) assert.deepEqual(looseNames(text, known, readVersions(text, known)).sort(), [...expected].sort(), text);
+});
+test('offers the newest set that passed for a list without versions', () => {
+  const known = ['transformers', 'torch', 'accelerate', 'peft', 'numpy', 'torchvision', 'scikit-learn'];
+  const [works, breaks] = [{ verdict: 'works' as const }, { verdict: 'breaks' as const }];
+  const tested = { transformers: ['4.9.0', '5.0.0', '4.10.0'], torch: ['2.4.1', '2.9.0', '2.10.0'], numpy: ['1.26.4', '2.0.0'] };
+  const pairs = [
+    { a: 'transformers', b: 'torch', needs: {}, cells: { '4.9.0|2.4.1': works, '4.10.0|2.4.1': works, '4.10.0|2.10.0': works, '5.0.0|2.10.0': breaks, '5.0.0|2.9.0': works } },
+    { a: 'torch', b: 'numpy', needs: {}, cells: { '2.4.1|1.26.4': works, '2.9.0|1.26.4': breaks, '2.10.0|2.0.0': works } },
+  ];
+  const asks: [Record<string, string>, string][] = [
+    [{ transformers: '', torch: '' }, '5.0.0 2.9.0'], [{ transformers: '<5', torch: '' }, '4.10.0 2.10.0'], [{ transformers: '==4.9.0', torch: '' }, '4.9.0 2.4.1'], [{ torch: '==2.4.1', transformers: '' }, '2.4.1 4.10.0'],
+    [{ transformers: '', torch: '<2' }, ''], [{ transformers: '^4.9', torch: '' }, ''], [{ transformers: '', torch: '', numpy: '' }, '4.10.0 2.10.0 2.0.0'], [{ numpy: '<2', transformers: '', torch: '' }, '1.26.4 4.10.0 2.4.1'],
+    [{ transformers: '==5.0.0', torch: '', numpy: '' }, ''],
+  ];
+  for (const [rules, expected] of asks) assert.equal(Object.values(choose(rules, tested, pairs) ?? {}).join(' '), expected, JSON.stringify(rules));
+  // Nobody tests transformers with numpy, but the packages say which releases can meet.
+  const rules = { transformers: { '4.10.0': { numpy: '<2', other: '>=1,<2' }, '4.9.0': { other: '>=1,<2' } }, numpy: { '2.0.0': { other: '>=3' }, '1.26.4': {} } };
+  assert.deepEqual(choose({ transformers: '', torch: '', numpy: '' }, tested, pairs, rules), { transformers: '4.10.0', torch: '2.4.1', numpy: '1.26.4' });
+  assert.deepEqual([apart(rules, ['transformers', '4.10.0'], ['numpy', '1.26.4']), apart(rules, ['numpy', '2.0.0'], ['transformers', '4.9.0']), apart(rules, ['torch', '2.4.1'], ['numpy', '2.0.0'])], [false, true, false]);
+  // Nobody ran numpy 2.0.0 with torch 2.4.1, but a test of the same minor release may count.
+  const more = [{ a: 'torch', b: 'numpy', needs: {}, cells: { '2.4.0|2.0.0': works } }];
+  assert.deepEqual((['passed', 'pinned', 'close'] as const).map((how) => choose({ torch: '==2.4.1', numpy: '' }, tested, more, {}, how)), [undefined, undefined, { torch: '2.4.1', numpy: '2.0.0' }]);
+  // A set may need an extra pin. When the list has that library too, its version has to fit the pin.
+  const held = [{ ...pairs[0], cells: { '5.0.0|2.4.1': { verdict: 'fixable' as const, fix: ['numpy<2'] }, '4.10.0|2.4.1': { verdict: 'fixable' as const, fix: [] } } }];
+  const pinned = choose({ transformers: '', torch: '' }, tested, held, {}, 'pinned')!;
+  assert.deepEqual([choose({ transformers: '', torch: '' }, tested, held), pinned, extras(pinned, held)], [undefined, { transformers: '5.0.0', torch: '2.4.1' }, ['numpy<2']]);
+  assert.deepEqual(choose({ transformers: '', torch: '', numpy: '' }, tested, held, {}, 'pinned'), { transformers: '5.0.0', torch: '2.4.1', numpy: '1.26.4' });
+  assert.equal(choose({ transformers: '', torch: '' }, tested, held, { torch: { '2.4.1': { numpy: '>=2' } } }, 'pinned'), undefined);
+  const list = 'torchvision>=0.1\ntransformers[torch] >= 4.40, < 5  # why\n- torch>=2.0,\n"accelerate"\npeft = "^0.10"';
+  assert.deepEqual(['transformers', 'torch', 'accelerate', 'peft', 'numpy'].map((name) => ruleOf(list, name)), ['>=4.40,<5', '>=2.0', '', '=', '']);
+  const short = ['torch~=2.4', 'torch ~= 2.4.1', 'torch~=2.4.1,!=2.4.3', 'torch~=2'].map((text) => ruleOf(text, 'torch'));
+  assert.deepEqual(short, ['>=2.4,<3', '>=2.4.1,<2.5', '>=2.4.1,<2.5,!=2.4.3', '~=2']);
+  const texts: [string, string[]][] = [
+    ['pip install -U transformers torch', ['torch', 'transformers']], ['x = 1\n!uv pip install "transformers>=4" torch\n!pip install peft', ['peft', 'torch', 'transformers']], ['Transformers, torch and Accelerate', ['accelerate', 'torch', 'transformers']],
+    ['PyTorch + sklearn', ['scikit-learn', 'torch']], ['which torch works with transformers 4.44.2?', ['torch']], ['transformers==4.44.2 torch', ['torch']], ['torch-geometric and torchvision', ['torchvision']],
+    ['hello there', []], ['transformers 4.44.2, torch 2.4.1', []], ['I love torch\nand numpy very much', []],
+  ];
+  for (const [text, expected] of texts) assert.deepEqual(looseNames(perLine(text, known), known, readVersions(text, known)).sort(), expected, text);
+  assert.deepEqual(['transformers', 'torch'].map((name) => ruleOf(perLine('pip install "transformers>=4.40,<5" torch', known), name)), ['>=4.40,<5', '']);
 });
 test('sees a pin that is already there', () => {
   for (const [fix, has, verdict] of cases.settle) assert.equal(settle({ verdict: 'fixable', fix, tested: '' }, pins(has)).verdict, verdict, JSON.stringify([fix, has]));

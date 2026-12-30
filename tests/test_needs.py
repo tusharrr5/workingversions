@@ -6,6 +6,7 @@ import pytest
 
 from compatlab import needs
 from compatlab.releases import Release
+from compatlab.results import save
 
 
 @pytest.mark.parametrize(
@@ -92,3 +93,23 @@ def test_what_could_not_be_read_stays_unknown(tmp_path):
     needs.refresh(CATALOG, tmp_path, shelf, lambda name, version: None if version == "1.0" else ["y==1.0rc1"])
     published = json.loads((tmp_path / "needs" / "x--y.json").read_text())
     assert published == {"x": {}, "y": {"2.0": ""}}
+
+
+def test_writes_all_that_a_tested_release_asks_for(tmp_path):
+    catalog = {"libraries": {"x": {}, "y": {}}, "pairs": [{"a": "x", "b": "y"}]}
+    save(tmp_path / "pairs" / "x--y.json", {"cells": {"1.9|3.0": {}}})
+    save(tmp_path / "versions.json", {"libraries": {"x": {"versions": [{"version": "1.9"}, {"version": "1.10"}]}}})
+    asked = []
+
+    def read(name, version):
+        asked.append((name, version))
+        lines = {"1.9": ["Y>=3,<4", "z==1.*", "extra-one>2; extra == 'all'", "odd===1.0"], "3.0": []}
+        return lines.get(version)
+
+    assert needs.ask_all(catalog, tmp_path, read) == 3
+    rules = json.loads((tmp_path / "asks.json").read_text())
+    assert rules == {"x": {"1.9": {"y": ">=3,<4", "z": ">=1,<2"}}, "y": {"3.0": {}}}
+    # Only the one that could not be read is asked for again.
+    asked.clear()
+    assert needs.ask_all(catalog, tmp_path, read) == 1
+    assert asked == [("x", "1.10")]

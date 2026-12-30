@@ -98,3 +98,27 @@ def refresh(catalog: dict, data: Path, releases: Releases, read: Callable[[str, 
             rules["through"] = through
         save(data / "needs" / f"{name_of(pair)}.json", rules)
     return len(new)
+
+
+def ask_all(catalog: dict, data: Path, read: Callable[[str, str], list[str] | None] = _read) -> int:
+    """Write down all that every tested release asks for: it tells which releases of any two libraries cannot meet."""
+    known = load(data / "asks.json", {})
+    listed = load(data / "versions.json", {"libraries": {}})["libraries"]  # those that the next nights test
+    tested = {
+        name: {one["version"] for one in listed.get(name, {}).get("versions", [])} for name in catalog["libraries"]
+    }
+    for pair in catalog["pairs"]:
+        for cell in load(data / "pairs" / f"{name_of(pair)}.json", {"cells": {}})["cells"]:
+            for library, version in zip((pair["a"], pair["b"]), cell.split("|"), strict=True):
+                tested[library].add(version)
+    new = [(name, version) for name in tested for version in sorted(tested[name] - {*known.get(name, {})})]
+    with ThreadPoolExecutor(16) as pool:
+        lines = dict(zip(new, pool.map(lambda one: read(*one), new), strict=True))
+    for (library, version), asks in lines.items():
+        if asks is None:
+            continue
+        others = sorted({canonicalize_name(re.match(r"\s*([A-Za-z0-9_.-]*)", line)[1]) for line in asks} - {library})
+        rules = {other: rule(other, asks) for other in others}
+        known.setdefault(library, {})[version] = {other: wanted for other, wanted in rules.items() if wanted}
+    save(data / "asks.json", {name: _ordered(known[name]) for name in tested if known.get(name)})
+    return len(new)

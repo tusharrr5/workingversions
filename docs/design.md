@@ -69,6 +69,11 @@ The same goes for a third package that both use: langchain 0.3 and langchain-ope
 langchain-core, so no installer takes the two. If we have no tested set to offer instead, the checker names the newest
 release that the rules allow, and says that nobody ran it.
 
+A list without exact versions, or a question such as "which torch works with transformers 4.44.2", has nothing to check.
+There the website looks for the newest versions where every pair in the list passed. If one of our working sets has all
+of them, that set is the answer. Libraries that we never test with each other can still get in each other's way, so
+`data/asks.json` holds all that every tested release asks for, and two releases that cannot meet are never offered.
+
 A release also has files only for some Python versions and systems. `pythons.py` reads the names of those files from
 PyPI for every release, so that "No matching distribution found" gets an answer too: which Python to use, or which
 release this Python can take. The versions that pip lists in its message often show which Python it ran on. For the

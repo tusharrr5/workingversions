@@ -1,7 +1,7 @@
 /** Everything the pages show, read from the test results at build time. */
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { clash, compare, minor, minors, pythonLines, SYSTEMS, type Needs, type Python, type Verdict } from './match.ts';
+import { clash, compare, minor, minors, pythonLines, SYSTEMS, type Asks, type Needs, type Python, type Verdict } from './match.ts';
 
 const root = join(process.cwd(), '..');
 function read<T>(path: string, fallback: T): T {
@@ -55,6 +55,11 @@ export function between({ name, a, b }: Pair) {
 }
 /** Every final release of a library, oldest first, with the Python versions per system that it has files for. */
 export const pythonsOf = (library: string) => read(`data/pythons/${library}.json`, { releases: {} as Record<string, Python> }).releases;
+/** What every tested release asks for, without the packages that only one library wants. */
+const wants = read('data/asks.json', {} as Asks);
+const askers = new Map<string, Set<string>>();
+for (const [library, releases] of Object.entries(wants)) for (const name of Object.values(releases).flatMap(Object.keys)) askers.set(name, (askers.get(name) ?? new Set()).add(library));
+export const asksOf: Asks = Object.fromEntries(Object.entries(wants).map(([library, releases]) => [library, Object.fromEntries(Object.entries(releases).map(([version, rules]) => [version, Object.fromEntries(Object.entries(rules).filter(([name]) => name in libraries || askers.get(name)!.size > 1))]))]));
 /** Which Python versions can install the newest release of a library, with everything that it needs. */
 export const newest = read('data/newest.json', {} as Record<string, { version: string; linux: string; windows: string; mac: string }>);
 /** Which releases each Python can install. Systems with the same answers share a column. */
