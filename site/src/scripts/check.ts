@@ -28,7 +28,7 @@ interface Shown { a: string; b: string; va: string; vb: string; result: Result; 
 function answer({ a, b, va, vb, result, asked, onGrid, strangers }: Shown) {
   const { verdict, fix = [], error, reason, step, tested, near = {}, causes = [] } = result;
   const pins = [`${a}==${va}`, `${b}==${vb}`];
-  const card = el('section', { class: 'answer', 'data-v': verdict }, el('span', { class: 'tag', 'data-v': verdict }, names[verdict]), el('h3', {}, `${a} ${asked?.[0] ?? va} with ${b} ${asked?.[1] ?? vb}`));
+  const card = el('section', { class: 'answer', 'data-v': verdict }, el('span', { class: 'tag', 'data-v': verdict }, names[verdict]), el('h2', {}, `${a} ${asked?.[0] ?? va} with ${b} ${asked?.[1] ?? vb}`));
   if (asked && (asked[0] !== va || asked[1] !== vb)) card.append(el('p', { class: 'soft' }, `Based on our test of ${a} ${va} with ${b} ${vb}, from the same minor releases.`));
   if (verdict === 'works') card.append(el('p', {}, `They installed together and passed the test on ${tested}.`), command(`uv pip install ${pins.map((p) => `"${p}"`).join(' ')}`));
   if (verdict === 'fixable') {
@@ -80,7 +80,7 @@ async function noFile(one: NotFound, index: Index) {
   const help = known ? pythonHelp((await get<{ releases: Record<string, Python> }>(`pythons/${library}.json`)).releases, one.rule, one.listed) : undefined;
   const gone = help && !help.version && one.rule.startsWith('==');
   const card = el('section', { class: 'answer', 'data-v': 'conflict' }, el('span', { class: 'tag', 'data-v': 'conflict' }, names.conflict),
-    el('h3', {}, gone ? `There is no ${library} ${one.rule.slice(2)} on PyPI` : `No file of ${one.name}${one.rule} fits your Python or your computer`));
+    el('h2', {}, gone ? `There is no ${library} ${one.rule.slice(2)} on PyPI` : `No file of ${one.name}${one.rule} fits your Python or your computer`));
   const say = (...text: Child[]) => card.append(el('p', {}, ...text));
   if (library !== one.name) say(`The package is called ${library}, not ${one.name}.`);
   const server = ownIndex(library, one.rule);
@@ -100,7 +100,7 @@ async function noFile(one: NotFound, index: Index) {
   return card;
 }
 
-const note = (heading: string, ...rest: Child[]) => el('section', { class: 'answer' }, el('h3', {}, heading), ...rest);
+const note = (heading: string, ...rest: Child[]) => el('section', { class: 'answer' }, el('h2', {}, heading), ...rest);
 
 /** Sets without a result of their own, and what the tested sets around each one say. */
 function untested(sets: { a: string; b: string; asked: [string, string]; near?: Around }[]) {
@@ -109,7 +109,7 @@ function untested(sets: { a: string; b: string; asked: [string, string]; near?: 
     const where = near && ` (${a} ${span(0)} with ${b} ${span(1)}).`;
     const those = near?.from.join() === near?.to.join() ? 'the closest set we tested' : 'every set we tested around it';
     const guess = near && { works: `It probably works, because ${those} does`, fixable: `It probably works after you ${remedy(near.fix)}, like ${those}`, breaks: `It probably fails, because ${those} does`, conflict: '', unknown: 'The sets we tested around it disagree' }[near.verdict];
-    return [el('h3', {}, `${a} ${asked[0]} with ${b} ${asked[1]}`), el('p', {}, guess ? `${guess}${where} ` : 'We have nothing close to it yet. ', el('a', { href: request(a, asked[0], b, asked[1]) }, 'Ask for this test'))];
+    return [el('h2', {}, `${a} ${asked[0]} with ${b} ${asked[1]}`), el('p', {}, guess ? `${guess}${where} ` : 'We have nothing close to it yet. ', el('a', { href: request(a, asked[0], b, asked[1]) }, 'Ask for this test'))];
   });
   return el('section', { class: 'answer' }, el('span', { class: 'tag', 'data-v': 'unknown' }, 'Not tested yet'), ...rows.flat(), el('p', { class: 'soft' }, 'If you ask for a test, the agent runs it and replies on GitHub, usually within a few minutes.'));
 }
@@ -170,7 +170,7 @@ async function check(text: string): Promise<HTMLElement[]> {
   for (const { error, exact } of looksLikeError || pins.length < 2 ? findErrors(text, book.errors) : []) {
     cards.push(el('section', { class: 'answer', 'data-v': error.fix.length ? 'fixable' : 'breaks' },
       el('span', { class: 'tag', 'data-v': error.fix.length ? 'fixable' : 'breaks' }, exact ? 'We know this error' : 'This looks close'),
-      el('h3', {}, error.message.split('\n')[0]),
+      el('h2', {}, error.message.split('\n')[0]),
       Boolean(error.started_with?.length) && el('p', {}, `In our tests it started with ${error.started_with!.join(' or ')}.`),
       error.fix.length > 0 && el('p', {}, `What fixed it: ${remedy(error.fix)}.`),
       error.fix.length > 0 && command(`uv pip install ${error.fix.map((p) => `"${p}"`).join(' ')}`),

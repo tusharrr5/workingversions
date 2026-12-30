@@ -75,7 +75,7 @@ h1.long { font-size: clamp(1.45rem, 1.1rem + 1.7vw, 2.35rem); font-stretch: 104%
 .answers { display: grid; gap: 0.9rem; margin: 1.4rem 0; }
 .answer { background: var(--sheet); border-left: 6px solid var(--c, var(--line)); padding: 1.05rem 1.3rem 1.15rem; }
 .answer .tag { --hole: var(--sheet); }
-.answer h3 { margin: 0.75rem 0 0.35rem; font-size: 1.2rem; }
+.answer h2 { margin: 0.75rem 0 0.35rem; font-size: 1.2rem; font-weight: 680; font-stretch: normal; letter-spacing: normal; }
 .answer .tag + p, .answer .tag + ul { margin-top: 0.7rem; }
 .answer p:last-child { margin-bottom: 0; }
 
