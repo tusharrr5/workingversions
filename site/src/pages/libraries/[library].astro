@@ -33,7 +33,7 @@ const pythons = pythonRows(library);
   </table></div>
   {pythons.length > 0 && <section>
     <h2 id="python">Which {title(library)} each Python version can install</h2>
-    <p>pip and uv only find a release if it has a file for your Python and your computer. These are the files on PyPI. If yours is missing, you get <a href={link('/errors/no-matching-distribution/')}>“No matching distribution found”</a>.</p>
+    <p>pip and uv only find a release if it has a file for your Python and your computer. These are the files on PyPI. If yours is missing, you get <a href={link('/errors/no-matching-distribution/')}>“No matching distribution found”</a>. See also <a href={link('/python-versions/')}>which Python version to use for AI libraries</a>.</p>
     <PythonTable library={library} />
     <details><summary>Every {title(library)} release and its Python versions</summary>
       <table class="table stack">

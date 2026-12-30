@@ -71,7 +71,9 @@ release that the rules allow, and says that nobody ran it.
 
 A release also has files only for some Python versions and systems. `pythons.py` reads the names of those files from
 PyPI for every release, so that "No matching distribution found" gets an answer too: which Python to use, or which
-release this Python can take. The versions that pip lists in its message often show which Python it ran on.
+release this Python can take. The versions that pip lists in its message often show which Python it ran on. For the
+newest release of every library, `uv` also looks for files of everything that it needs, on six Python versions and three
+systems (`data/newest.json`). That only reads metadata: nothing is installed.
 
 For a version that lies between two tested ones, the checker says what the sets on all sides do, and only when they
 agree. How often such a guess is right is measured on every build, by hiding each tested version once, and shown on the

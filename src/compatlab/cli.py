@@ -50,6 +50,7 @@ def lab_commands(argv: list[str]) -> int:
         results.refresh(catalog, options.data, releases)
         print(f"Read what {needs.refresh(catalog, options.data, releases)} new releases ask for", file=sys.stderr)
         pythons.refresh(catalog, options.data, releases)
+        pythons.newest(catalog, options.data)
     elif options.command == "plan":
         versions = json.loads((options.data / "versions.json").read_text())
         shards = results.plan(

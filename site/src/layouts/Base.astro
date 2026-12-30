@@ -50,8 +50,8 @@ const menu = [['Check', '/'], ['Library pairs', '/pairs/'], ['Errors', '/errors/
       <slot />
     </main>
     <footer class="foot">
-      <p>Every answer here comes from a real install and a real run on Linux with Python 3.12 and the CPU build of PyTorch.{latestDay && ` Last run: ${day(latestDay)}.`}</p>
-      <p><a href={link('/how-it-works/')}>How it works</a><a href={link('/tools/')}>API and tools</a><a href={link('/broken.xml')}>RSS</a><a href={source}>Source on GitHub</a><a href={`${source}/issues/new/choose`}>Report a wrong answer</a></p>
+      <p>Every test result here comes from a real install and a real run on Linux with Python 3.12 and the CPU build of PyTorch.{latestDay && ` Last run: ${day(latestDay)}.`}</p>
+      <p><a href={link('/how-it-works/')}>How it works</a><a href={link('/python-versions/')}>Python versions</a><a href={link('/tools/')}>API and tools</a><a href={link('/broken.xml')}>RSS</a><a href={source}>Source on GitHub</a><a href={`${source}/issues/new/choose`}>Report a wrong answer</a></p>
     </footer>
     <script>
       document.addEventListener('click', async (event) => {

@@ -1,0 +1,158 @@
+{
+  "transformers": {
+    "version": "5.27.1",
+    "linux": "3.11-3.15",
+    "windows": "3.11-3.15",
+    "mac": "3.11-3.15"
+  },
+  "torch": {
+    "version": "2.16.0",
+    "linux": "3.11-3.15",
+    "windows": "3.11-3.15",
+    "mac": "3.11-3.15"
+  },
+  "peft": {
+    "version": "0.22.0",
+    "linux": "3.11-3.15",
+    "windows": "3.11-3.15",
+    "mac": "3.11-3.15"
+  },
+  "trl": {
+    "version": "1.21.0",
+    "linux": "3.11-3.15",
+    "windows": "3.11-3.15",
+    "mac": "3.11-3.15"
+  },
+  "accelerate": {
+    "version": "1.16.0",
+    "linux": "3.11-3.15",
+    "windows": "3.11-3.15",
+    "mac": "3.11-3.15"
+  },
+  "sentence-transformers": {
+    "version": "6.3.0",
+    "linux": "3.10-3.15",
+    "windows": "3.10-3.15",
+    "mac": "3.10-3.15"
+  },
+  "diffusers": {
+    "version": "0.44.0",
+    "linux": "3.11-3.15",
+    "windows": "3.11-3.15",
+    "mac": "3.11-3.15"
+  },
+  "huggingface-hub": {
+    "version": "2.8.0",
+    "linux": "3.10-3.15",
+    "windows": "3.10-3.15",
+    "mac": "3.10-3.15"
+  },
+  "tokenizers": {
+    "version": "1.0.1",
+    "linux": "3.11-3.15",
+    "windows": "3.11-3.15",
+    "mac": "3.11-3.15"
+  },
+  "datasets": {
+    "version": "5.2.0",
+    "linux": "3.10-3.15",
+    "windows": "3.10-3.15",
+    "mac": "3.10-3.15"
+  },
+  "torchvision": {
+    "version": "0.29.2",
+    "linux": "3.10-3.15",
+    "windows": "3.10-3.15",
+    "mac": "3.10-3.15"
+  },
+  "torchaudio": {
+    "version": "2.11.1",
+    "linux": "3.10-3.15",
+    "windows": "3.10-3.15",
+    "mac": "3.10-3.15"
+  },
+  "timm": {
+    "version": "1.0.32",
+    "linux": "3.10-3.15",
+    "windows": "3.10-3.15",
+    "mac": "3.10-3.15"
+  },
+  "numpy": {
+    "version": "2.6.0",
+    "linux": "3.12-3.15",
+    "windows": "3.12-3.15",
+    "mac": "3.12-3.15"
+  },
+  "pandas": {
+    "version": "3.1.2",
+    "linux": "3.11-3.15",
+    "windows": "3.11-3.15",
+    "mac": "3.11-3.15"
+  },
+  "scikit-learn": {
+    "version": "1.10.0",
+    "linux": "3.12-3.15",
+    "windows": "3.12-3.15",
+    "mac": "3.12-3.15"
+  },
+  "faiss-cpu": {
+    "version": "1.16.1",
+    "linux": "3.10-3.15",
+    "windows": "3.10-3.14",
+    "mac": "3.10-3.15"
+  },
+  "openai": {
+    "version": "3.76.1",
+    "linux": "3.10-3.15",
+    "windows": "3.10-3.15",
+    "mac": "3.10-3.15"
+  },
+  "httpx": {
+    "version": "0.29.0",
+    "linux": "3.10-3.15",
+    "windows": "3.10-3.15",
+    "mac": "3.10-3.15"
+  },
+  "langchain": {
+    "version": "1.7.1",
+    "linux": "3.11-3.15",
+    "windows": "3.11-3.15",
+    "mac": "3.11-3.15"
+  },
+  "langchain-core": {
+    "version": "1.9.8",
+    "linux": "3.11-3.15",
+    "windows": "3.11-3.15",
+    "mac": "3.11-3.15"
+  },
+  "langchain-openai": {
+    "version": "1.8.11",
+    "linux": "3.11-3.15",
+    "windows": "3.11-3.15",
+    "mac": "3.11-3.15"
+  },
+  "langgraph": {
+    "version": "1.3.6",
+    "linux": "3.11-3.15",
+    "windows": "3.11-3.15",
+    "mac": "3.11-3.15"
+  },
+  "chromadb": {
+    "version": "1.5.9",
+    "linux": "3.10-3.14",
+    "windows": "3.10-3.14",
+    "mac": "3.10-3.14"
+  },
+  "gradio": {
+    "version": "6.34.0",
+    "linux": "3.10-3.15",
+    "windows": "3.10-3.15",
+    "mac": "3.10-3.15"
+  },
+  "pydantic": {
+    "version": "2.14.4",
+    "linux": "3.10-3.15",
+    "windows": "3.10-3.15",
+    "mac": "3.10-3.15"
+  }
+}

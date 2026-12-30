@@ -37,6 +37,7 @@ const schema = [{ '@type': 'TechArticle', headline: name, description, url: abso
     <Command text="pip install torch==2.4.1+cu121 --extra-index-url https://download.pytorch.org/whl/cu121" />
     <p>Is your pip old? Then it cannot read the names of newer files:</p>
     <Command text="python -m pip install --upgrade pip" />
+    <p>Is your macOS old? New files ask for a recent one, for example macOS 14 for torch 2.16.0.</p>
     <p>Does the first command end in 32 bit? PyTorch has no files for that, so install the 64-bit Python.</p>
     <p>Does pip say “from versions: none” for every package? Then it cannot reach PyPI, which happens behind a company proxy.</p>
     <p>You can also <a href={link('/')}>paste the whole error into the checker</a>. pip lists the versions it could see, and that list often shows which Python it ran on.</p>
@@ -44,6 +45,7 @@ const schema = [{ '@type': 'TechArticle', headline: name, description, url: abso
 
   <section>
     <h2>The same table for other libraries</h2>
+    <p>See <a href={link('/python-versions/')}>which Python version to use for AI libraries</a>, or pick one:</p>
     <p>{others.map((library, i) => <>{i > 0 && ', '}<a href={`${link(`/libraries/${library}/`)}#python`}>{title(library)}</a></>)}</p>
   </section>
 </Base>

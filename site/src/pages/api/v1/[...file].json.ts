@@ -1,5 +1,5 @@
 /** The free JSON API: plain files, so it is fast and never goes down on its own. */
-import { axes, brand, breakages, good, headline, latestDay, libraries, locksOf, near, needsOf, pairs, problem, publicPin, pythonsOf, recipes, seen, started } from '../../../lib/data.ts';
+import { axes, brand, breakages, good, headline, latestDay, libraries, locksOf, near, needsOf, newest, pairs, problem, publicPin, pythonsOf, recipes, seen, started } from '../../../lib/data.ts';
 import { compare } from '../../../lib/match.ts';
 
 const about = { updated: latestDay, python: '3.12', platform: 'linux-x86_64, CPU build of PyTorch', license: 'CC-BY-4.0', source: `https://github.com/${brand.repo}` };
@@ -28,7 +28,7 @@ export function getStaticPaths() {
     files[`pairs/${pair.name}`] = { ...about, a: pair.a, b: pair.b, cells, needs: needsOf(pair.name) };
     files[`locks/${pair.name}`] = { locks: Object.fromEntries(Object.entries(locksOf(pair.name)).map(([id, pins]) => [id, pins.map(publicPin)])) };
   }
-  for (const library of Object.keys(libraries)) files[`pythons/${library}`] = { updated: latestDay, license: about.license, source: about.source, library, releases: pythonsOf(library) };
+  for (const library of Object.keys(libraries)) files[`pythons/${library}`] = { updated: latestDay, license: about.license, source: about.source, library, newest: newest[library], releases: pythonsOf(library) };
   return Object.entries(files).map(([file, body]) => ({ params: { file }, props: { body } }));
 }
 

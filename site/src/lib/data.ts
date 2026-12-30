@@ -55,6 +55,8 @@ export function between({ name, a, b }: Pair) {
 }
 /** Every final release of a library, oldest first, with the Python versions per system that it has files for. */
 export const pythonsOf = (library: string) => read(`data/pythons/${library}.json`, { releases: {} as Record<string, Python> }).releases;
+/** Which Python versions can install the newest release of a library, with everything that it needs. */
+export const newest = read('data/newest.json', {} as Record<string, { version: string; linux: string; windows: string; mac: string }>);
 /** Which releases each Python can install. Systems with the same answers share a column. */
 export function byPython(library: string) {
   const releases = Object.entries(pythonsOf(library)).filter(([, python]) => Object.keys(python).length);

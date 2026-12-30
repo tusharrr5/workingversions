@@ -1,10 +1,11 @@
 """Which Python versions and systems a release has files for."""
 
 import json
+import subprocess
 
 import pytest
 
-from compatlab import pythons
+from compatlab import pythons, results
 
 
 def wheel(tag, python=None, **more):
@@ -44,3 +45,38 @@ def test_writes_every_final_release(tmp_path):
     releases = json.loads((tmp_path / "pythons" / "x.json").read_text())["releases"]
     assert releases == {"0.1": {}, "1.9": dict.fromkeys(pythons.SYSTEMS, "3.14-3.15"), "1.10": {"windows": "3.12"}}
     assert list(releases) == ["0.1", "1.9", "1.10"]
+
+
+def test_asks_uv_about_the_newest_release(tmp_path):
+    catalog, asked = {"libraries": {"x": {}, "y": {}}}, []
+    results.save(tmp_path / "pythons" / "x.json", {"releases": {"1.9": {}, "1.10": {}}})
+    results.save(tmp_path / "pythons" / "y.json", {"releases": {"3.0": {}}})
+
+    def ask(name, version, minor, system):
+        asked.append((name, version))
+        return None if lost and name == "y" else minor >= 12 and (system, minor) != ("windows", 15)
+
+    lost = False
+    pythons.newest(catalog, tmp_path, ask)
+    assert set(asked) == {("x", "1.10"), ("y", "3.0")}
+    published = json.loads((tmp_path / "newest.json").read_text())
+    assert published["x"] == {"version": "1.10", "linux": "3.12-3.15", "windows": "3.12-3.14", "mac": "3.12-3.15"}
+    # Without a connection the last answer stays.
+    lost = True
+    results.save(tmp_path / "pythons" / "y.json", {"releases": {"3.0": {}, "3.1": {}}})
+    pythons.newest(catalog, tmp_path, ask)
+    assert json.loads((tmp_path / "newest.json").read_text()) == published
+
+
+@pytest.mark.parametrize(
+    ("code", "error", "expected"),
+    [
+        (0, "", True),
+        (1, "  × No solution found when resolving dependencies:", False),
+        (2, "error: Failed to fetch: `https://pypi.org/simple/x/`", None),
+    ],
+)
+def test_a_lost_connection_is_no_answer(monkeypatch, code, error, expected):
+    done = subprocess.CompletedProcess([], code, "", error)
+    monkeypatch.setattr(pythons.subprocess, "run", lambda command, **options: done)
+    assert pythons.installs("x", "1.0", 12, "mac") is expected

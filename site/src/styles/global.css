@@ -76,7 +76,7 @@ h1.long { font-size: clamp(1.45rem, 1.1rem + 1.7vw, 2.35rem); font-stretch: 104%
 .answer { background: var(--sheet); border-left: 6px solid var(--c, var(--line)); padding: 1.05rem 1.3rem 1.15rem; }
 .answer .tag { --hole: var(--sheet); }
 .answer h3 { margin: 0.75rem 0 0.35rem; font-size: 1.2rem; }
-.answer .tag + p { margin-top: 0.7rem; }
+.answer .tag + p, .answer .tag + ul { margin-top: 0.7rem; }
 .answer p:last-child { margin-bottom: 0; }
 
 /* The fit grid */
@@ -100,6 +100,8 @@ h1.long { font-size: clamp(1.45rem, 1.1rem + 1.7vw, 2.35rem); font-stretch: 104%
 .table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 .table th, .table td { text-align: left; vertical-align: top; padding: 0.62rem 1.1rem 0.62rem 0; border-bottom: 1px solid var(--line); }
 .table thead th { color: var(--soft); font-weight: 600; }
+.table.even { table-layout: fixed; }
+.table + p { margin-top: 1.1rem; }
 .command { display: flex; align-items: flex-start; gap: 0.5rem; background: var(--sheet); border: 1px solid var(--line); border-radius: 7px; margin: 0.5rem 0 1rem; max-width: 52rem; }
 .command code, .command pre { flex: 1; min-width: 0; margin: 0; padding: 0.72rem 0 0.72rem 1rem; overflow-x: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
 .command pre code { padding: 0; }

@@ -2,6 +2,10 @@
 
 from __future__ import annotations
 
+import os
+import subprocess
+from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from packaging.specifiers import InvalidSpecifier, SpecifierSet
@@ -10,9 +14,13 @@ from packaging.utils import InvalidWheelFilename, parse_wheel_filename
 from packaging.version import InvalidVersion, Version
 
 from .releases import Releases
-from .results import save
+from .results import load, save
 
 MINORS = range(8, 16)  # Python 3.8 to 3.15
+RECENT = range(10, 16)
+# The names that uv has for them. New files for Macs ask for a recent macOS, so this counts from macOS 15.
+PLATFORMS = {"linux": "x86_64-manylinux_2_28", "windows": "x86_64-pc-windows-msvc", "mac": "aarch64-apple-darwin"}
+MACOS = {"MACOSX_DEPLOYMENT_TARGET": "15.0"}
 
 
 def _linux(chip: str, *older: str) -> list[str]:
@@ -83,3 +91,30 @@ def refresh(catalog: dict, data: Path, releases: Releases) -> None:
                 known[text] = support(files)
         ordered = {text: known[text] for text in sorted(known, key=Version)}
         save(data / "pythons" / f"{name}.json", {"releases": ordered})
+
+
+def installs(name: str, version: str, minor: int, system: str) -> bool | None:
+    """Whether uv finds files for this release and for all that it needs. It reads metadata and installs nothing."""
+    command = ["uv", "pip", "compile", "-", "--quiet", "--no-header", "--no-annotate", "--only-binary", ":all:"]
+    command += ["--python-version", f"3.{minor}", "--python-platform", PLATFORMS[system], "--no-python-downloads"]
+    done = subprocess.run(
+        command, input=f"{name}=={version}\n", capture_output=True, text=True, env={**os.environ, **MACOS}
+    )
+    # Any other failure, such as a lost connection, says nothing about the release.
+    return True if done.returncode == 0 else False if "No solution found" in done.stderr else None
+
+
+def newest(catalog: dict, data: Path, ask: Callable[[str, str, int, str], bool | None] = installs) -> None:
+    """Write down which Python versions can install the newest release of every library."""
+    known = load(data / "newest.json", {})
+    latest = {name: [*load(data / "pythons" / f"{name}.json", {})["releases"]][-1] for name in catalog["libraries"]}
+    todo = [(name, latest[name], minor, system) for name in latest for system in PLATFORMS for minor in RECENT]
+    with ThreadPoolExecutor(8) as pool:
+        told = dict(zip(todo, pool.map(lambda one: ask(*one), todo), strict=True))
+    for name, version in latest.items():
+        fits = {system: {minor: told[name, version, minor, system] for minor in RECENT} for system in PLATFORMS}
+        if not any(None in answers.values() for answers in fits.values()):
+            known[name] = {"version": version} | {
+                system: spans({minor for minor, fine in answers.items() if fine}) for system, answers in fits.items()
+            }
+    save(data / "newest.json", {name: known[name] for name in catalog["libraries"] if name in known})

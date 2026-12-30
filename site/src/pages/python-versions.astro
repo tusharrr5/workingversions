@@ -1,0 +1,74 @@
+---
+import Base from '../layouts/Base.astro';
+import Command from '../components/Command.astro';
+import { absolute, brand, byPython, latestDay, link, newest, title } from '../lib/data.ts';
+import { minors } from '../lib/match.ts';
+import { list } from '../lib/words.ts';
+
+const path = '/python-versions/';
+const systems = { linux: 'Linux', windows: 'Windows', mac: 'Macs' } as const;
+const names = Object.keys(newest);
+const rows = [15, 14, 13, 12, 11, 10].map((minor) => ({
+  minor,
+  missing: names.flatMap((name) => {
+    const without = (Object.keys(systems) as (keyof typeof systems)[]).filter((system) => !minors(newest[name][system]).includes(minor));
+    return without.length ? [{ name, where: without.length < 3 ? ` on ${list(without.map((system) => systems[system]))}` : '' }] : [];
+  }),
+}));
+const full = rows.filter(({ missing }) => !missing.length).map(({ minor }) => `3.${minor}`).reverse();
+const best = full.length ? `Python ${list(full)} can install the newest release of all ${names.length} AI libraries we follow, on Linux, Windows and Macs with an Apple chip.` : `No Python version can install the newest release of all ${names.length} AI libraries we follow today.`;
+const shown = rows.map(({ minor }) => `3.${minor}`);
+const releases = names.map((name) => ({ name, cells: byPython(name).rows.filter(({ python }) => shown.includes(python)) }));
+const torch = byPython('torch');
+const pytorch = torch.rows.filter(({ python }) => shown.slice(0, 3).includes(python)).map(({ python, cells }) => {
+  const where = new Map<string, string[]>();
+  torch.columns.forEach((system, i) => cells[i] && where.set(cells[i], [...(where.get(cells[i]) ?? []), system]));
+  return { python, answer: [...where].map(([these, on]) => `torch ${these} on ${list(on)}`).join(', and ') };
+});
+const description = `${full.length ? `Python ${list(full)} can install the newest` : 'Which Python can install the newest'} PyTorch, Transformers, NumPy and ${names.length - 3} other AI libraries. See what every Python version can take.`;
+const headline = 'Which Python version to use for PyTorch and AI libraries';
+const schema = [{ '@type': 'TechArticle', headline, description, url: absolute(path), dateModified: latestDay, author: { '@type': 'Organization', name: brand.name, url: absolute('/') } }];
+---
+<Base title={headline} description={description} path={path} schema={schema} crumbs={[['Home', '/'], ['Python versions', path]]}>
+  <h1 class="long">Which Python version to use for AI libraries</h1>
+  <p class="lead">{best}</p>
+  <p>Not sure which one to take? Use Python 3.12. Every test on this site ran on it.</p>
+  <Command text="uv venv --python 3.12" />
+
+  <section>
+    <h2>The newest releases on each Python version</h2>
+    <p>Every night we ask uv whether it finds files for the newest release of a library and for everything that it needs.</p>
+    <table class="table stack">
+      <thead><tr><th scope="col">Your Python</th><th scope="col">Can install</th><th scope="col">Cannot install the newest</th></tr></thead>
+      <tbody>{rows.map(({ minor, missing }) => <tr>
+        <th scope="row"><span class="hush">Python </span>3.{minor}</th>
+        <td>{names.length - missing.length} of {names.length}<span class="hush"> libraries</span></td>
+        <td class={missing.length ? undefined : 'soft'}>{missing.length ? <><span class="hush">Not the newest </span>{missing.map(({ name, where }, i) => <>{i > 0 && ', '}<a href={`${link(`/libraries/${name}/`)}#python`}>{title(name)}</a>{where}</>)}</> : 'none missing'}</td>
+      </tr>)}</tbody>
+    </table>
+    <p>New files for Macs ask for a recent macOS, for example macOS 14 for torch 2.16.0. For Macs with an Intel chip, torch stopped at 2.2.2.</p>
+  </section>
+
+  <section>
+    <h2>Does PyTorch support the newest Python versions?</h2>
+    <ul>{pytorch.map(({ python, answer }) => <li><strong>Python {python}:</strong> yes, {answer}.</li>)}</ul>
+    <p>The full list is on the <a href={`${link('/libraries/torch/')}#python`}>PyTorch page</a>.</p>
+  </section>
+
+  <section>
+    <h2>Which releases each Python version can take</h2>
+    <p>These releases have files for your Python on Linux. If your Python is old, take the newest release in its column. The page of each library has Windows and Macs too.</p>
+    <table class="table stack even">
+      <thead><tr><th scope="col">Library</th>{shown.map((python) => <th scope="col">Python {python}</th>)}</tr></thead>
+      <tbody>{releases.map(({ name, cells }) => <tr>
+        <th scope="row"><a href={`${link(`/libraries/${name}/`)}#python`}>{title(name)}</a></th>
+        {cells.map(({ python, cells: [linux] }) => <td class={linux ? undefined : 'soft'}><span class="hush">Python {python}: </span>{linux || 'none'}</td>)}
+      </tr>)}</tbody>
+    </table>
+  </section>
+
+  <section>
+    <h2>A file is not a test</h2>
+    <p>These tables say what installs. They do not say what works together. For that, <a href={link('/')}>paste your versions into the checker</a> or look at the <a href={link('/recipes/')}>sets that pass today</a>. If pip already told you that it found nothing, read <a href={link('/errors/no-matching-distribution/')}>what “No matching distribution found” means</a>.</p>
+  </section>
+</Base>
