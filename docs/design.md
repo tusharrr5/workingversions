@@ -62,6 +62,10 @@ A search stops after 40 runs. What it has not proven by then is not published.
 The agent is tested in hundreds of random pretend worlds (`tests/test_agent_worlds.py`), where packages break, refuse
 each other and forget to ask for what they need. Every fix and every release it names has to be true in all of them.
 
+For a version that lies between two tested ones, the checker says what the sets on all sides do, and only when they
+agree. How often such a guess is right is measured on every build, by hiding each tested version once, and shown on the
+website.
+
 The model never decides an answer. It only decides which test runs first, so a bad guess costs time and nothing else.
 
 ## Parts

@@ -1,11 +1,14 @@
 ---
 import Base from '../layouts/Base.astro';
 import { allCells, breakages, link, number, pairs, seen, source } from '../lib/data.ts';
+import { measure } from '../lib/match.ts';
 import { names, tally } from '../lib/words.ts';
 
 // Where each way of guessing put the package that was really to blame. 1 means it was tried first.
 const ranked = allCells.map((cell) => cell.ranks).filter((ranks) => ranks?.rules?.length && ranks?.model?.length);
 const first = (who: 'rules' | 'model') => ranked.filter((ranks) => Math.min(...ranks![who]!) === 1).length;
+const guesses = measure(pairs.map((pair) => pair.cells));
+const rate = ({ right, all }: { right: number; all: number }) => `${((100 * right) / all).toFixed(1)}% of ${number(all)} times`;
 const proven = allCells.filter((cell) => cell.verdict === 'fixable' && cell.fix?.length).length;
 ---
 <Base title="How the AI library tests work" description="How an agent installs AI libraries, runs them, finds the release that broke them and proves a fix. With the rules that keep wrong answers out."
@@ -51,8 +54,12 @@ const proven = allCells.filter((cell) => cell.verdict === 'fixable' && cell.fix?
     <li>When a new release changes what gets installed, the set is tested again.</li>
   </ul>
 
+  <h2>Versions we have not tested</h2>
+  <p>If your version is not listed, the checker uses the closest one from the same minor release and says so. For a version between two that we tested, it looks at the sets on all sides. If they agree, it tells you what probably happens. If they do not, it makes no guess.</p>
+  {guesses.works.all >= 100 && guesses.breaks.all >= 100 && <p>We measure how good those guesses are, by hiding every tested version once and comparing the guess with the real result. "Probably works" was right {rate(guesses.works)}, and "probably fails" {rate(guesses.breaks)}. You can always ask for a real test.</p>}
+
   <h2>What it cannot tell you</h2>
-  <p>Problems that only appear on a GPU, on Windows, on a Mac or with another Python version are not covered. The programs are short, so a rare feature can still be broken in a set that passes. If your version is not listed, the checker uses the closest one from the same minor release and says so.</p>
+  <p>Problems that only appear on a GPU, on Windows, on a Mac or with another Python version are not covered. The programs are short, so a rare feature can still be broken in a set that passes.</p>
 
   <h2>Your privacy</h2>
   <p>The checker downloads the results and compares them in your browser, so your versions and errors are never sent anywhere. Visits are counted with Cloudflare Web Analytics, which sets no cookies and does not follow people around. There are no ads.</p>

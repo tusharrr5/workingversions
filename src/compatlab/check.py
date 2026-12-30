@@ -7,6 +7,7 @@ import os
 import re
 import ssl
 import urllib.request
+from collections import Counter
 from collections.abc import Callable
 from functools import cache
 from pathlib import Path
@@ -24,8 +25,9 @@ ORDER = ["breaks", "conflict", "fixable", "unknown", "works"]
 # Only plain letters and digits, so that Python and the website's JavaScript read the same things. [^\S\n] is a space
 # within one line: with \s, a text with thousands of empty lines would take minutes.
 LINE = re.compile(
-    r"""^[^\S\n]*["']?([A-Za-z][A-Za-z0-9_.-]*)(?:\[[^\]]*\])?\s*===?\s*v?([0-9][A-Za-z0-9_.+]*)""", re.M
-)  # fmt: skip
+    r"""^[^\S\n]*["']?([A-Za-z][A-Za-z0-9_.-]*)(?:\[[^\]]*\])?\s*===?\s*v?([0-9][A-Za-z0-9_]*(?:[.+][A-Za-z0-9_]+)*)""",
+    re.M,
+)
 LOCKED = re.compile(r'^name = "([A-Za-z0-9_.-]+)"\r?\nversion = "([^"]+)"', re.M)
 
 Fetch = Callable[[str], dict]
@@ -78,7 +80,7 @@ def _spelled(name: str) -> str:
 
 def loose_names(text: str, known: list[str], pins: dict[str, str]) -> list[str]:
     """Libraries that a list names without an exact version, so nobody can say which one gets installed."""
-    if LOCKED.search(text):
+    if "[[package]]" in text:  # a lock file: everything has an exact version
         return []
     lines = re.sub(r"(^|\s)#.*", r"\1", text)
     entry = r"""(?:^[^\S\n]*(?:-[^\S\n]*)?|["'])%s(?:\[[^\]]*\])?[^\S\n]*(?:[<>~^!=@;,"']|$)"""
@@ -102,6 +104,30 @@ def find(cells: dict, a: str, b: str) -> str | None:
     """The tested set that answers for these two versions."""
     ours = closest(a, tested_versions(cells, 0)), closest(b, tested_versions(cells, 1))
     return next((key for x in ours[0] for y in ours[1] if (key := f"{x}|{y}") in cells), None)
+
+
+def around(cells: dict, a: str, b: str) -> dict | None:
+    """What the tested sets on all sides of an untested one say. Nothing if a version is newer or older than ours."""
+    sides = []
+    for place, version in enumerate((a, b)):
+        often = Counter(key.split("|")[place] for key in cells)
+        # A version that somebody asked for once has too few results to say anything about its neighbours.
+        tested = [v for v in tested_versions(cells, place) if often[v] * 2 >= max(often.values())]
+        here = _version(re.match(r"[0-9]*(?:\.[0-9]+)*", version)[0])
+        newer, older = [v for v in tested if _version(v) > here], [v for v in tested if _version(v) < here]
+        sides.append(closest(version, tested)[:1] or (newer and older and [older[0], newer[-1]]) or [])
+    sets = [cells.get(f"{x}|{y}") for x in sides[0] for y in sides[1]]
+    if not sets or not all(sets):
+        return None
+    verdicts, fixes = {found["verdict"] for found in sets}, {tuple(found.get("fix") or []) for found in sets}
+    answer = {"from": [side[0] for side in sides], "to": [side[-1] for side in sides], "verdict": "unknown", "fix": []}
+    if verdicts == {"works"}:
+        answer["verdict"] = "works"
+    elif verdicts <= {"breaks", "conflict"}:
+        answer["verdict"] = "breaks"
+    elif verdicts == {"fixable"} and len(fixes) == 1 and all(fixes):
+        answer |= {"verdict": "fixable", "fix": [*fixes.pop()]}
+    return answer
 
 
 def _satisfies(version: str, sign: str, limit: str) -> bool:
@@ -156,7 +182,7 @@ def check(text: str, get: Fetch = fetch) -> dict:
         cells = get(f"pairs/{a}--{b}.json")["cells"]
         key = find(cells, pins[a], pins[b])
         if key is None:
-            missing.append(asked)
+            missing.append({"asked": asked, "around": around(cells, pins[a], pins[b])})
             continue
         cell, (va, vb) = cells[key], key.split("|")
         kept = {
@@ -226,8 +252,24 @@ def write_out(report: dict) -> str:
             lines.append(f"        {result['url']}")
     if len(fine) > 3:
         lines.append(f"ok      {len(fine)} other pairs work together")
-    for asked in report["not_tested"]:
-        lines.append(f"?       {' with '.join(f'{n} {v}' for n, v in asked.items())}: not tested yet")
+    for untested in report["not_tested"]:
+        name, near = " with ".join(f"{n} {v}" for n, v in untested["asked"].items()), untested["around"]
+        if not near:
+            lines.append(f"?       {name}: not tested yet")
+            continue
+        guess, does = {
+            "works": ("not tested, probably works", "works"),
+            "fixable": (f"not tested, probably fine after you {remedy(near['fix'])}", "needs that"),
+            "breaks": ("not tested, probably fails", "fails"),
+        }.get(near["verdict"], ("not tested yet", ""))
+        lines.append(f"?       {name}: {guess}")
+        spans = [low if low == high else f"{low} to {high}" for low, high in zip(near["from"], near["to"], strict=True)]
+        where = " with ".join(f"{n} {span}" for n, span in zip(untested["asked"], spans, strict=True))
+        told = f"every set we tested around it {does}" if does else "the sets we tested around it disagree"
+        lines.append(f"        {told}: {where}")
+    if chosen := report.get("chosen_today"):
+        picked = ", ".join(f"{name} {version}" for name, version in chosen.items())
+        lines.append(f"        your list has no exact version for these, and uv picks them today: {picked}")
     if loose := report.get("no_exact_version"):
         lines.append(f"?       {', '.join(loose)}: no exact version in this list, so not checked")
         lines.append("        check a lock file or the output of pip freeze to see what you really get")

@@ -32,7 +32,7 @@ const spelled = (name: string) => name.split('-').join('[-_.\\s]?');
 export function readVersions(text: string, known: string[]): Pin[] {
   const found = new Map<string, string>();
   for (const [, name, version] of text.matchAll(/^name = "([\w.-]+)"\r?\nversion = "([^"]+)"/gm)) found.set(normal(name), version);
-  for (const [, name, version] of text.matchAll(/^[^\S\n]*["']?([A-Za-z][\w.-]*)(?:\[[^\]]*\])?\s*===?\s*v?(\d[\w.+]*)/gm)) found.set(normal(name), version);
+  for (const [, name, version] of text.matchAll(/^[^\S\n]*["']?([A-Za-z][\w.-]*)(?:\[[^\]]*\])?\s*===?\s*v?(\d\w*(?:[.+]\w+)*)/gm)) found.set(normal(name), version);
   for (const name of [...known, ...Object.keys(NICKNAMES)]) {
     const near = new RegExp(`(?<![\\w.-])${spelled(name)}(?:\\[[^\\]]*\\])?(?:\\s*={1,3}\\s*(?:["']|\\{version = ")?|\\s*[@:]\\s*|\\s+(?:version\\s+)?)v?(\\d+(?:\\.\\w+)*)`, 'i').exec(text);
     if (near && !found.has(normal(name))) found.set(normal(name), near[1]);
@@ -42,7 +42,7 @@ export function readVersions(text: string, known: string[]): Pin[] {
 
 /** Libraries that a list names without an exact version, so nobody can say which one gets installed. */
 export function looseNames(text: string, known: string[], pins: Pin[]): string[] {
-  if (/^name = "[\w.-]+"\r?\nversion = "/m.test(text)) return [];
+  if (text.includes('[[package]]')) return []; // a lock file: everything has an exact version
   const lines = text.replace(/(^|\s)#.*/g, '$1');
   // [^\S\n] is a space within one line: with \s, a text with thousands of empty lines would freeze the page.
   const entry = (name: string) => new RegExp(`(?:^[^\\S\\n]*(?:-[^\\S\\n]*)?|["'])${spelled(name)}(?:\\[[^\\]]*\\])?[^\\S\\n]*(?:[<>~^!=@;,"']|$)`, 'im');
@@ -57,11 +57,52 @@ export function closest(version: string, tested: string[]): string[] {
   return [...new Set([...same, ...near, ...wide])];
 }
 
+/** Every version in the results of a pair, newest first. Place 0 is the first library and 1 the second. */
+const testedVersions = (cells: Record<string, unknown>, place: number) => [...new Set(Object.keys(cells).map((key) => key.split('|')[place]))].sort((x, y) => compare(y, x));
+
 /** The tested set that answers for these two versions. */
 export function find(cells: Record<string, unknown>, a: string, b: string): string | undefined {
-  const tested = (place: number) => [...new Set(Object.keys(cells).map((key) => key.split('|')[place]))].sort((x, y) => compare(y, x));
-  const [ours, theirs] = [closest(a, tested(0)), closest(b, tested(1))];
+  const [ours, theirs] = [closest(a, testedVersions(cells, 0)), closest(b, testedVersions(cells, 1))];
   return ours.flatMap((x) => theirs.map((y) => `${x}|${y}`)).find((key) => key in cells);
+}
+
+export interface Around { verdict: Verdict; fix: string[]; from: string[]; to: string[] }
+/** What the tested sets on all sides of an untested one say. Nothing if a version is newer or older than ours. */
+export function around(cells: Record<string, Pick<Result, 'verdict' | 'fix'>>, a: string, b: string): Around | undefined {
+  const sides = [a, b].map((version, place) => {
+    const often = new Map<string, number>();
+    for (const key of Object.keys(cells)) often.set(key.split('|')[place], (often.get(key.split('|')[place]) ?? 0) + 1);
+    // A version that somebody asked for once has too few results to say anything about its neighbours.
+    const tested = testedVersions(cells, place).filter((v) => often.get(v)! * 2 >= Math.max(...often.values()));
+    const [same] = closest(version, tested);
+    const here = /^\d*(?:\.\d+)*/.exec(version)![0];
+    const [newer, older] = [tested.filter((v) => compare(v, here) > 0), tested.filter((v) => compare(v, here) < 0)];
+    return same ? [same] : newer.length && older.length ? [older[0], newer[newer.length - 1]] : [];
+  });
+  const sets = sides[0].flatMap((x) => sides[1].map((y) => cells[`${x}|${y}`]));
+  if (!sets.length || !sets.every(Boolean)) return undefined;
+  const fixes = [...new Set(sets.map((set) => (set.fix ?? []).join(' ')))];
+  const answer: Around = { from: sides.map((side) => side[0]), to: sides.map((side) => side[side.length - 1]), verdict: 'unknown', fix: [] };
+  if (sets.every((set) => set.verdict === 'works')) answer.verdict = 'works';
+  else if (sets.every((set) => set.verdict === 'breaks' || set.verdict === 'conflict')) answer.verdict = 'breaks';
+  else if (sets.every((set) => set.verdict === 'fixable') && fixes.length === 1 && fixes[0]) Object.assign(answer, { verdict: 'fixable', fix: sets[0].fix });
+  return answer;
+}
+
+/** How often around() is right: hide every tested version once and compare its guess with the real result. */
+export function measure(grids: Record<string, Pick<Result, 'verdict' | 'fix'>>[]) {
+  const score = { works: { right: 0, all: 0 }, fixable: { right: 0, all: 0 }, breaks: { right: 0, all: 0 } };
+  for (const cells of grids) for (const [key, cell] of Object.entries(cells)) for (const place of [0, 1]) {
+    const asked = key.split('|');
+    const others = Object.fromEntries(Object.entries(cells).filter(([other]) => other.split('|')[place] !== asked[place]));
+    if (cell.verdict === 'unknown' || closest(asked[place], testedVersions(others, place)).length) continue;
+    const guess = around(others, asked[0], asked[1]);
+    if (!guess || guess.verdict === 'unknown' || guess.verdict === 'conflict') continue;
+    const really = cell.verdict === 'conflict' ? 'breaks' : cell.verdict;
+    score[guess.verdict].all += 1;
+    if (really === guess.verdict && (really !== 'fixable' || guess.fix.join() === cell.fix?.join())) score[guess.verdict].right += 1;
+  }
+  return score;
 }
 
 export function satisfies(version: string, rule: string): boolean {

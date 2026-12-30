@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { closest, find, findErrors, looseNames, pairsIn, readVersions, remedy, settle } from '../src/lib/match.ts';
+import { around, closest, find, findErrors, looseNames, measure, pairsIn, readVersions, remedy, settle } from '../src/lib/match.ts';
 
 const cases = JSON.parse(readFileSync(new URL('../../tests/cases.json', import.meta.url), 'utf8'));
 const pins = (map: Record<string, string>) => Object.entries(map).map(([name, version]) => ({ name, version }));
@@ -15,6 +15,15 @@ test('finds the closest tested version', () => {
 });
 test('finds the set that answers', () => {
   for (const [cells, a, b, expected] of cases.find) assert.equal(find(Object.fromEntries(cells.map((key: string) => [key, {}])), a, b) ?? null, expected, `${a} ${b}`);
+});
+test('knows what the neighbours of an untested set say', () => {
+  for (const [about, cells, a, b, expected] of cases.around) assert.deepEqual(around(cells, a, b) ?? null, expected, about);
+});
+test('measures its own guesses', () => {
+  const [works, breaks] = [{ verdict: 'works' as const }, { verdict: 'conflict' as const }];
+  // Hiding 2.0 is a right guess. Hiding 3.0 is a wrong one, because both of its neighbours work.
+  const score = measure([{ '1.0|1.0': works, '2.0|1.0': works, '3.0|1.0': breaks, '4.0|1.0': works }, { '1.0|1.0': works, '2.0|1.0': works, '3.0|1.0': works }]);
+  assert.deepEqual(score, { works: { right: 1, all: 2 }, fixable: { right: 0, all: 0 }, breaks: { right: 0, all: 0 } });
 });
 test('names what has no exact version', () => {
   const known = Object.keys(cases.index.libraries);

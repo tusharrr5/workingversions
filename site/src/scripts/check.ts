@@ -1,5 +1,5 @@
 /** The checker on the home page and the clickable grids. */
-import { find, findErrors, looseNames, pairsIn, readVersions, remedy, settle, type Index, type KnownError, type Pin, type Result } from '../lib/match.ts';
+import { around, find, findErrors, looseNames, pairsIn, readVersions, remedy, settle, type Around, type Index, type KnownError, type Pin, type Result } from '../lib/match.ts';
 import { names, order } from '../lib/words.ts';
 
 const { base = '', repo = '', build = '' } = document.body.dataset;
@@ -70,6 +70,17 @@ async function download(a: string, b: string, va: string, vb: string) {
 
 const note = (heading: string, ...rest: Child[]) => el('section', { class: 'answer' }, el('h3', {}, heading), ...rest);
 
+/** Sets without a result of their own, and what the tested sets around each one say. */
+function untested(sets: { a: string; b: string; asked: [string, string]; near?: Around }[]) {
+  const rows = sets.map(({ a, b, asked, near }) => {
+    const span = (place: number) => (near!.from[place] === near!.to[place] ? near!.from[place] : `${near!.from[place]} to ${near!.to[place]}`);
+    const where = near && ` (${a} ${span(0)} with ${b} ${span(1)}).`;
+    const guess = near && { works: 'It probably works, because every set we tested around it does', fixable: `It probably works after you ${remedy(near.fix)}, like every set we tested around it`, breaks: 'It probably fails, because every set we tested around it does', conflict: '', unknown: 'The sets we tested around it disagree' }[near.verdict];
+    return [el('h3', {}, `${a} ${asked[0]} with ${b} ${asked[1]}`), el('p', {}, guess ? `${guess}${where} ` : 'We have nothing close to it yet. ', el('a', { href: request(a, asked[0], b, asked[1]) }, 'Ask for this test'))];
+  });
+  return el('section', { class: 'answer' }, el('span', { class: 'tag', 'data-v': 'unknown' }, 'Not tested yet'), ...rows.flat(), el('p', { class: 'soft' }, 'If you ask for a test, the agent runs it and replies on GitHub, usually within a few minutes.'));
+}
+
 async function check(text: string): Promise<HTMLElement[]> {
   const [index, book] = await Promise.all([get<Index>('index.json'), get<{ errors: KnownError[] }>('errors.json')]);
   const pins: Pin[] = readVersions(text, Object.keys(index.libraries));
@@ -85,13 +96,13 @@ async function check(text: string): Promise<HTMLElement[]> {
       el('p', {}, el('a', { href: `${base}/errors/${error.slug}/` }, 'See which versions cause it'))));
   }
   const found: Shown[] = [];
-  const missing: { a: string; b: string; asked: [string, string] }[] = [];
+  const missing: { a: string; b: string; asked: [string, string]; near?: Around }[] = [];
   await Promise.all(pairsIn(pins, index).map(async ({ a, b, asked }) => {
     const { cells } = await get<{ cells: Record<string, Result> }>(`pairs/${a}--${b}.json`);
     const key = find(cells, ...asked);
     const [va, vb] = key?.split('|') ?? [];
     if (key) found.push({ a, b, va, vb, asked, result: settle(cells[key], pins) });
-    else missing.push({ a, b, asked });
+    else missing.push({ a, b, asked, near: around(cells, ...asked) });
   }));
   const place = (item: { a: string; b: string }) => index.pairs.findIndex(({ a, b }) => a === item.a && b === item.b);
   found.sort((x, y) => order.indexOf(x.result.verdict) - order.indexOf(y.result.verdict) || place(x) - place(y));
@@ -102,9 +113,7 @@ async function check(text: string): Promise<HTMLElement[]> {
     cards.push(el('section', { class: 'answer', 'data-v': 'works' }, el('span', { class: 'tag', 'data-v': 'works' }, fine.length === found.length ? 'All of it works' : `${fine.length} pairs work`),
       el('p', {}, fine.map(({ a, b }) => `${a} with ${b}`).join(', ') + '.')));
   }
-  for (const { a, b, asked } of missing.slice(0, 2)) {
-    cards.push(note(`We have not tested ${a} ${asked[0]} with ${b} ${asked[1]}`, el('p', {}, 'Ask for it and the agent will run it and reply on GitHub, usually within a few minutes.'), el('p', {}, el('a', { href: request(a, asked[0], b, asked[1]) }, 'Ask for this test'))));
-  }
+  if (missing.length) cards.push(untested(missing.slice(0, 8)));
   const loose = looksLikeError ? [] : looseNames(text, Object.keys(index.libraries), pins);
   if (loose.length) cards.push(note(`No exact version for ${loose.join(', ')}`, el('p', {}, 'Your list gives a range or no version there, so we did not check it. Paste the output of pip freeze to check what you really have.')));
   if (!cards.length) {

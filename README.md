@@ -39,7 +39,8 @@ claude mcp add workingversions -- uvx --from "workingversions[mcp] @ git+https:/
 ```
 
 There is also a [free JSON API](https://tusharrr5.github.io/workingversions/tools/#api). Your version list never leaves
-your machine: the tools download the results and compare them locally.
+your machine: the tools download the results and compare them locally. For a line such as `torch>=2.4`, they ask uv what
+an install would pick today and check that. Nothing gets built or installed.
 
 ## How it works
 

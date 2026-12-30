@@ -5,6 +5,7 @@ import json
 import time
 import urllib.request
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 import truststore
@@ -85,7 +86,55 @@ def test_check_puts_problems_first_and_fails_the_build(api, monkeypatch, capsys,
 def test_check_passes_quietly_when_all_is_well(api, monkeypatch, capsys):
     assert run(monkeypatch, capsys, ["check", "-"], "torch==2.4.1\ntransformers==4.44.2")[0] == 0
     code, out = run(monkeypatch, capsys, ["check", "-", "--json"], "torch==2.4.1\ntransformers==9.9")
-    assert code == 0 and json.loads(out)["not_tested"] == [{"transformers": "9.9", "torch": "2.4.1"}]
+    assert code == 0
+    assert json.loads(out)["not_tested"] == [{"asked": {"transformers": "9.9", "torch": "2.4.1"}, "around": None}]
+
+
+@pytest.mark.parametrize(("about", "cells", "a", "b", "expected"), CASES["around"])
+def test_neighbours_of_an_untested_set(about, cells, a, b, expected):
+    assert check.around(cells, a, b) == expected, about
+
+
+@pytest.mark.parametrize(
+    ("verdict", "fix", "first", "second"),
+    [
+        ("works", [], "not tested, probably works", "every set we tested around it works: "),
+        ("fixable", ["httpx<0.28"], "probably fine after you pin httpx<0.28", "every set we tested around it needs that: "),
+        ("breaks", [], "not tested, probably fails", "every set we tested around it fails: "),
+        ("unknown", [], "not tested yet", "the sets we tested around it disagree: "),
+    ],
+)  # fmt: skip
+def test_tells_what_the_neighbours_say(verdict, fix, first, second):
+    near = {"verdict": verdict, "fix": fix, "from": ["2.24.0", "0.28.1"], "to": ["2.54.0", "0.28.1"]}
+    missing = {"asked": {"openai": "2.26.0", "httpx": "0.28.1"}, "around": near}
+    lines = check.write_out({"results": [], "not_tested": [missing], "versions": {}}).splitlines()
+    assert lines[0].startswith("?       openai 2.26.0 with httpx 0.28.1: ") and lines[0].endswith(first)
+    assert lines[1] == f"        {second}openai 2.24.0 to 2.54.0 with httpx 0.28.1"
+
+
+def test_a_list_with_ranges_is_checked_with_what_uv_picks_today(api, monkeypatch, capsys, tmp_path):
+    file = tmp_path / "requirements.txt"
+    file.write_text("transformers>=4.44\ntorch\n")
+    monkeypatch.setattr(cli, "chosen_today", lambda file: "transformers==4.44.2\ntorch==2.4.1\nnumpy==2.6.0\n")
+    code, out = run(monkeypatch, capsys, ["check", str(file)])
+    assert code == 0 and out.startswith("ok      transformers 4.44.2 with torch 2.4.1\n")
+    assert "uv picks them today: transformers 4.44.2, torch 2.4.1" in out and "not checked" not in out
+    monkeypatch.setattr(cli, "chosen_today", lambda file: "")
+    assert "transformers, torch: no exact version" in run(monkeypatch, capsys, ["check", str(file)])[1]
+
+
+def test_uv_never_builds_a_package_for_a_check(monkeypatch):
+    asked = []
+    monkeypatch.setattr(cli.shutil, "which", lambda name: "/bin/uv")
+    monkeypatch.setattr(
+        cli.subprocess, "run", lambda command, **_: asked.append(command) or SimpleNamespace(returncode=1)
+    )
+    assert cli.chosen_today("requirements.txt") == ""
+    assert asked[0][:3] == ["/bin/uv", "pip", "compile"] and asked[0][-3:] == [
+        "--only-binary",
+        ":all:",
+        "requirements.txt",
+    ]
 
 
 def test_a_long_empty_text_is_read_quickly():

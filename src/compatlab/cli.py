@@ -100,6 +100,18 @@ def installed() -> str:
     return ""
 
 
+def chosen_today(file: str) -> str:
+    """The exact versions an install would pick today. Nothing is built or installed, so no package code runs."""
+    if not (uv := shutil.which("uv")):
+        return ""
+    options = ["--quiet", "--no-header", "--no-annotate", "--only-binary", ":all:"]
+    try:
+        done = subprocess.run([uv, "pip", "compile", *options, file], capture_output=True, text=True, timeout=90)
+    except subprocess.TimeoutExpired:
+        return ""
+    return done.stdout if done.returncode == 0 else ""
+
+
 def decode(raw: bytes) -> str:
     """Windows PowerShell writes `pip freeze > requirements.txt` as UTF-16."""
     wide = raw.startswith((b"\xff\xfe", b"\xfe\xff"))
@@ -143,6 +155,11 @@ def user_commands(argv: list[str]) -> int:
         text = sys.stdin.read()
     try:
         report = getattr(check, options.command)(text, check.fetch)
+        loose = report.get("no_exact_version")
+        if loose and options.file not in (None, "-") and (chosen := chosen_today(options.file)):
+            report = check.check(chosen, check.fetch)
+            versions = report["versions"]
+            report["chosen_today"] = {name: versions[name] for name in loose if name in versions}
     except (urllib.error.URLError, TimeoutError) as problem:
         print(f"Could not reach {check.SITE}: {getattr(problem, 'reason', problem)}", file=sys.stderr)
         return 3
