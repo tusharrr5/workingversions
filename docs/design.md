@@ -26,29 +26,38 @@ It is for developers who use Python AI libraries, and for the coding agents that
 | --- | --- |
 | `works` | It installs and the test program finishes |
 | `fixable` | It installs and fails, and holding back other packages makes it pass |
-| `breaks` | It installs and fails, and nothing around it helps |
+| `breaks` | It installs and fails, and the agent found nothing around it that helps |
 | `conflict` | The installer refuses the set |
 | `unknown` | It could not be tested fairly |
 
-Four rules keep wrong answers out:
+Five rules keep wrong answers out:
 
 1. A failure has to happen twice in fresh environments.
 2. `breaks` is only published when both versions pass the same test in some other set. Otherwise the pair is not to
    blame, and the result is `unknown`.
 3. Network errors, full disks and timeouts never count against a version.
 4. A fix is published only after it passes in a fresh environment.
+5. A release is only named when it was run and failed, and the version before it was run and passed. It is shown with
+   the error it gave itself, which is not always the error of the whole set.
 
 ## The repair agent
 
 1. **Remember.** Try fixes that worked for the same error before.
-2. **Go back in time.** Resolve the other packages as they were on the day the pinned versions came out. If that set
+2. **Add what is missing.** Some packages forget to declare what they import, such as `six` or `setuptools`. Only names
+   from a short list in the code are ever installed, never a name taken from an error message.
+3. **Go back in time.** Resolve the other packages as they were on the day the pinned versions came out. If that set
    passes, something released later is to blame.
-3. **Rank the suspects.** Compare both sets. A small open model (Qwen3.5 4B, run by llama.cpp inside the test job) reads
+4. **Rank the suspects.** Compare both sets. A small open model (Qwen3.5 4B, run by llama.cpp inside the test job) reads
    the error and orders the packages that changed. Fixed rules order them too, and both orders are stored, so the model
    can be measured against the rules.
-4. **Find the smallest group.** Put packages back in halves until only the ones that matter are left.
-5. **Find the release.** Search the releases between the good and the bad version for the first one that fails.
-6. **Prove it.** Run the fix in a new environment.
+5. **Find the smallest group.** Put packages back in halves until only the ones that matter are left.
+6. **Find the release.** For each package in the group, hold the others back and search its releases for the first one
+   that fails. Versions that cannot be installed are skipped and never blamed.
+7. **Prove it.** Run the fix in a new environment.
+8. **Blame a pin.** If nothing around the two versions helps, swap the newer one for an older release and search again.
+   The answer is then which release to stay below.
+
+A search stops after 40 runs. What it has not proven by then is not published.
 
 The model never decides an answer. It only decides which test runs first, so a bad guess costs time and nothing else.
 
@@ -65,6 +74,7 @@ The model never decides an answer. It only decides which test runs first, so a b
 | `data/` | The published results |
 | `site/` | The website, built from `data/` |
 | `.github/workflows/` | The nightly run, test requests, the website and the project's own tests |
+| `.github/rename.py` | Changes the project's name and address everywhere |
 
 ## Approaches considered
 

@@ -20,7 +20,7 @@ const proven = allCells.filter((cell) => cell.verdict === 'fixable' && cell.fix?
     <tbody>
       <tr><th scope="row">{names.works}</th><td>They install and the program finishes.</td></tr>
       <tr><th scope="row">{names.fixable}</th><td>They install and then fail. Holding back another package makes the same program pass.</td></tr>
-      <tr><th scope="row">{names.breaks}</th><td>They install and then fail, and no change around them helps.</td></tr>
+      <tr><th scope="row">{names.breaks}</th><td>They install and then fail, and we found nothing to change around them that helps.</td></tr>
       <tr><th scope="row">{names.conflict}</th><td>The packages ask for versions that cannot exist together, so the installer refuses.</td></tr>
       <tr><th scope="row">{names.unknown}</th><td>We could not test it fairly, so we make no claim.</td></tr>
     </tbody>

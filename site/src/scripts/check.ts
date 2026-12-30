@@ -2,11 +2,11 @@
 import { findErrors, plan, readVersions, remedy, settle, type Index, type KnownError, type Pin, type Result } from '../lib/match.ts';
 import { names, order } from '../lib/words.ts';
 
-const { base = '', repo = '' } = document.body.dataset;
+const { base = '', repo = '', build = '' } = document.body.dataset;
 const files = new Map<string, Promise<any>>();
 function get<T>(path: string): Promise<T> {
   if (!files.has(path)) {
-    const file = fetch(`${base}/api/v1/${path}`).then((reply) => { if (!reply.ok) throw new Error(String(reply.status)); return reply.json(); });
+    const file = fetch(`${base}/api/v1/${path}?v=${build}`).then((reply) => { if (!reply.ok) throw new Error(String(reply.status)); return reply.json(); });
     file.catch(() => files.delete(path));
     files.set(path, file);
   }
@@ -36,7 +36,7 @@ function answer({ a, b, va, vb, result, asked, onGrid }: Shown) {
     if (fix.length) card.append(command(`uv pip install ${[...pins, ...fix].map((p) => `"${p}"`).join(' ')}`));
   }
   const culprit = causes.find((cause) => cause.started);
-  if (verdict === 'breaks') card.append(el('p', {}, `They install, then fail when you ${step}. ${culprit ? `This started with ${culprit.package} ${culprit.first_bad}. ` : ''}No extra pin fixes it.`));
+  if (verdict === 'breaks') card.append(el('p', {}, `They install, then fail when you ${step}. ${culprit ? `This started with ${culprit.package} ${culprit.first_bad}. ` : ''}We found no extra pin that fixes it.`));
   if (verdict === 'conflict') card.append(el('p', {}, 'The installer refuses this set.'), el('p', {}, reason ?? ''));
   if (verdict === 'unknown') card.append(el('p', {}, error ? 'This set failed our test, but we cannot blame the pair.' : 'We could not test this set fairly, so we make no claim.'), el('p', { class: 'soft' }, reason ?? ''));
   if (verdict === 'breaks' || verdict === 'conflict' || verdict === 'unknown') {

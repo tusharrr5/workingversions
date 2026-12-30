@@ -51,6 +51,8 @@ export const recipes = Object.entries(catalog.recipes)
   });
 
 export function publicPin(pin: string) { return pin.replace(/\+.*$/, ''); }
+// Part of every data address, so that a page never reads results that a browser kept from an older build.
+export const build = Date.now().toString(36);
 export const link = (path = '/') => `${brand.base}${path}`;
 export const absolute = (path = '/') => `${brand.origin}${brand.base}${path}`;
 export const title = (name: string) => libraries[name]?.title ?? name;

@@ -27,7 +27,7 @@ const schema = [{ '@type': 'TechArticle', headline: cut(name, 108), description,
     <p class="lead">{answer} and it goes away. {blamed.length === 1 && `It started with ${blamed[0]}.`}{blamed.length > 1 && `It started with ${list(blamed, 'or')}, depending on the other versions.`}</p>
     <Command text={install(fixes[0].fix)} />
     {fixes.length > 1 && <><p>In other sets, this is what worked:</p>{fixes.slice(1, 4).map((f) => <Command text={install(f.fix)} />)}</>}
-  </> : <p class="lead">No extra pin fixes this one. The two libraries below do not fit together at these versions, so change one of them.</p>}
+  </> : <p class="lead">We found no extra pin that fixes this one. The two libraries below failed together at these versions, so change one of them.</p>}
 
   {causes.length > 0 && <section>
     <h2>What changed</h2>

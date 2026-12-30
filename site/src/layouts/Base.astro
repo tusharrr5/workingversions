@@ -1,6 +1,6 @@
 ---
 import archivo from '@fontsource-variable/archivo/files/archivo-latin-wdth-normal.woff2?url';
-import { absolute, brand, latestDay, link, day, source } from '../lib/data.ts';
+import { absolute, brand, build, latestDay, link, day, source } from '../lib/data.ts';
 import '../styles/global.css';
 
 interface Props { title: string; description: string; path: string; image?: string; schema?: object[]; crumbs?: [string, string][]; hidden?: boolean }
@@ -39,7 +39,7 @@ const menu = [['Check', '/'], ['Library pairs', '/pairs/'], ['Errors', '/errors/
     <style set:html={`@font-face{font-family:Archivo;src:url(${archivo}) format('woff2');font-weight:100 900;font-stretch:62% 125%;font-display:swap}`}></style>
     {graph['@graph'].length > 0 && <script type="application/ld+json" is:inline set:html={JSON.stringify(graph).replace(/</g, '\\u003c')} />}
   </head>
-  <body data-base={brand.base} data-repo={brand.repo}>
+  <body data-base={brand.base} data-repo={brand.repo} data-build={build}>
     <a class="skip" href="#main">Skip to content</a>
     <header class="top">
       <a class="logo" href={link('/')}><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M7 2h15v20H7l-5-5V7z" fill="currentColor" /><circle cx="7.5" cy="12" r="2.2" fill="var(--paper)" /></svg>{brand.name}</a>
