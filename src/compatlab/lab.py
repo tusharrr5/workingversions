@@ -24,6 +24,8 @@ PROBE_TIMEOUT = 300
 TORCH = ("torch", "torchvision", "torchaudio")
 PIN = re.compile(r"^([A-Za-z0-9][A-Za-z0-9._-]*)==([^\s;]+)")
 
+NO_WHEELS = re.compile(r"(?:all versions of )?([a-z0-9][a-z0-9-]*)(?:[=<>!]\S*)? ha(?:s|ve) no usable wheels")
+
 # Problems with the machine or the network. They say nothing about versions.
 NOT_A_VERSION_PROBLEM = re.compile(
     r"No space left|name resolution|Connection ?(Error|refused|reset)|Max retries exceeded|OfflineMode"
@@ -101,25 +103,30 @@ class Lab:
             "uv", "pip", "compile", "-", "--quiet", "--no-header", "--no-annotate",
             "--python-version", PYTHON, "--torch-backend", "cpu", "--only-binary", ":all:",
         ]  # fmt: skip
-        lines = list(requirements)
+        lines, late = list(requirements), set(TORCH)
         if before:
             command += ["--exclude-newer", before]
-            for name in TORCH:
-                command += ["--exclude-newer-package", f"{name}=2099-01-01T00:00:00Z"]
             lines += self._torch_ceilings(requirements, before)
-        with tempfile.TemporaryDirectory(dir=self.workdir) as folder:
-            output = Path(folder, "lock.txt")
-            if prefer:  # uv keeps versions it finds in the output file when they still fit
-                output.write_text(prefer.text)
-            done = subprocess.run(
-                [*command, "-o", str(output)],
-                input="\n".join(lines),
-                capture_output=True,
-                text=True,
-                timeout=300,
-            )
-            if done.returncode == 0:
-                return Lock.parse(output.read_text())
+        while True:
+            dates = [f"--exclude-newer-package={name}=2099-01-01T00:00:00Z" for name in sorted(late)] if before else []
+            with tempfile.TemporaryDirectory(dir=self.workdir) as folder:
+                output = Path(folder, "lock.txt")
+                if prefer:  # uv keeps versions it finds in the output file when they still fit
+                    output.write_text(prefer.text)
+                done = subprocess.run(
+                    [*command, *dates, "-o", str(output)],
+                    input="\n".join(lines),
+                    capture_output=True,
+                    text=True,
+                    timeout=300,
+                )
+                if done.returncode == 0:
+                    return Lock.parse(output.read_text())
+            # Some packages only came as source code back then, which we never run. Take a newer build of those.
+            source_only = set(NO_WHEELS.findall(re.sub(r"\s+", " ", done.stderr))) - late
+            if not before or not source_only:
+                break
+            late |= source_only
         if "No solution found" in done.stderr:
             raise Conflict(explain_conflict(done.stderr))
         raise Untestable(f"The installer stopped: {done.stderr.strip()[-300:]}")

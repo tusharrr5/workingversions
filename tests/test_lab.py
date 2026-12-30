@@ -6,7 +6,7 @@ import sys
 
 import pytest
 
-from compatlab.lab import PROBES, Lock, Untestable, explain_conflict, read_report, signature, slugify
+from compatlab.lab import NO_WHEELS, PROBES, Lock, Untestable, explain_conflict, read_report, signature, slugify
 from compatlab.releases import Releases, _fits_tag
 
 
@@ -114,3 +114,15 @@ def test_releases_skip_what_cannot_be_installed():
 )
 def test_wheel_tags(tag, fits):
     assert _fits_tag(*tag) is fits
+
+
+@pytest.mark.parametrize(
+    ("said", "names"),
+    [
+        ("all versions of ffmpy have no usable wheels and gradio>=4.36.1 depends on ffmpy", ["ffmpy"]),
+        ("Because pypika==0.48.9 has no usable wheels and only pypika==0.48.9 is available", ["pypika"]),
+        ("Because app==1.0 depends on hub<1 and you require hub==2.0", []),
+    ],
+)
+def test_names_packages_that_only_came_as_source_code(said, names):
+    assert NO_WHEELS.findall(said) == names

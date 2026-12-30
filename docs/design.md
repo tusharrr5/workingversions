@@ -54,10 +54,13 @@ Five rules keep wrong answers out:
 6. **Find the release.** For each package in the group, hold the others back and search its releases for the first one
    that fails. Versions that cannot be installed are skipped and never blamed.
 7. **Prove it.** Run the fix in a new environment.
-8. **Blame a pin.** If nothing around the two versions helps, swap the newer one for an older release and search again.
-   The answer is then which release to stay below.
+8. **Blame a pin.** If nothing around the two versions helps, swap one of them for an older release and search again,
+   the newer one first. The answer is then which release to stay below.
 
 A search stops after 40 runs. What it has not proven by then is not published.
+
+The agent is tested in hundreds of random pretend worlds (`tests/test_agent_worlds.py`), where packages break, refuse
+each other and forget to ask for what they need. Every fix and every release it names has to be true in all of them.
 
 The model never decides an answer. It only decides which test runs first, so a bad guess costs time and nothing else.
 

@@ -1,5 +1,7 @@
 """The repair agent, tested in a pretend PyPI where we know exactly what breaks."""
 
+import itertools
+
 import pytest
 from packaging.requirements import Requirement
 from packaging.version import Version
@@ -55,9 +57,14 @@ class FakeLab:
             kept = prefer.versions().get(name) if prefer else None
             chosen[name] = kept if kept in fits else fits[-1]
             options[name] = fits[::-1]
-        # Like a real installer: if two packages refuse each other, try another version of one of them.
-        others = ({**chosen, name: version} for name, fits in options.items() for version in fits)
-        fitting = next((lock for lock in (chosen, *others) if not self.conflicts(lock)), None)
+        # Like a real installer: if packages refuse each other, try other versions of one or two of them.
+        others = (
+            {**chosen, **dict(zip(names, versions, strict=True))}
+            for size in (0, 1, 2)
+            for names in itertools.combinations(options, size)
+            for versions in itertools.product(*(options[name] for name in names))
+        )
+        fitting = next((lock for lock in others if not self.conflicts(lock)), None)
         if fitting is None:
             raise Conflict("Because app needs another tool")
         return Lock(tuple(sorted(fitting.items())))
@@ -111,6 +118,22 @@ def test_adds_the_package_that_a_library_forgot_to_ask_for():
     result = judge(lab, FakeReleases(), job(), memory={})
     assert (result["raw"], result["fix"], result["causes"]) == ("fixable", ["six"], [])
     assert lab.fresh_runs > 0
+
+
+def test_adds_every_package_that_was_forgotten():
+    def breaks(lock):
+        return next((f"No module named '{name}'" for name in ("six", "setuptools") if name not in lock), None)
+
+    lab = FakeLab(breaks, needed_by={"six": "six", "setuptools": "setuptools"})
+    result = judge(lab, FakeReleases(), job(), memory={})
+    assert (result["raw"], result["fix"], result["causes"]) == ("fixable", ["six", "setuptools"], [])
+
+
+def test_a_release_is_not_blamed_for_a_package_that_was_forgotten():
+    # Without six nothing works. With it, the release that really broke something shows its own error.
+    lab = FakeLab(lambda lock: hub_break(lock) if "six" in lock else "No module named 'six'", needed_by={"six": "six"})
+    result = judge(lab, FakeReleases(), job(), memory={})
+    assert (result["fix"], result["causes"]) == (["six", "hub<0.26"], [HUB_CAUSE])
 
 
 def test_never_installs_an_unknown_package_named_in_an_error():
@@ -269,6 +292,84 @@ def test_remembers_a_fix_and_uses_it_next_time():
     assert result["fix"] == ["hub<0.26"]
     assert result["causes"] == [HUB_CAUSE]
     assert second.runs == 4 < first.runs  # fail, fail again, remembered fix passes, the release still fails
+
+
+def test_a_remembered_fix_without_a_cause_is_where_the_search_starts():
+    # The fix helps, but nobody knows which release made it necessary. One night we could not prove that part.
+    memory, lab = {f"ImportError: {HUB}": [{"fix": ["hub<0.25"], "causes": []}]}, FakeLab(hub_break)
+    result = judge(lab, FakeReleases(), job(), memory=memory)
+    assert (result["raw"], result["fix"], result["causes"]) == ("fixable", ["hub<0.26"], [HUB_CAUSE])
+    lab.runs = 0
+    again = judge(lab, FakeReleases(), job(a="2.0", pins=["app==2.0", "tool==1.0"]), memory=memory)
+    assert again["causes"] == [HUB_CAUSE] and lab.runs == 4  # what we know completely is tried first
+
+
+def test_a_remembered_fix_is_kept_when_there_is_no_time_to_find_its_cause():
+    lab, releases = FakeLab(hub_break), FakeReleases()
+    finding = Investigation(
+        lab,
+        releases,
+        pins=["app==1.0", "tool==1.0"],
+        extras=[],
+        probe="p",
+        lock=lab.resolve(["app==1.0", "tool==1.0"]),
+        error=error(HUB),
+        memory={f"ImportError: {HUB}": [{"fix": ["hub<0.25"], "causes": []}]},
+        budget=2,
+    ).solve()
+    assert (finding.verdict, finding.fix, finding.causes) == ("fixable", ["hub<0.25"], [])
+
+
+def test_adds_a_forgotten_package_in_the_middle_of_a_search():
+    # Like diffusers 0.27 with huggingface-hub 1.0: something else used to bring six, and newer releases do not.
+    def breaks(lock):
+        if lock["hub"] < Version("0.26") and lock["misc"] >= Version("1.1") and "six" not in lock:
+            return "No module named 'six'"
+        return hub_break(lock)
+
+    result = judge(FakeLab(breaks, needed_by={"six": "six"}), FakeReleases(), job(), memory={})
+    assert (result["fix"], result["causes"]) == (["six", "hub<0.26"], [HUB_CAUSE])
+
+
+def test_the_older_of_the_two_versions_can_be_the_one_that_broke():
+    # Like trl 1.15 with a transformers that came out after it: trl 1.14 works with the same transformers.
+    memory, lab = {}, FakeLab(hub_break)
+    pins = ["hub==0.26", "net==0.29"]
+    result = judge(lab, FakeReleases(), job(pins=pins), memory=memory)
+    assert (result["raw"], result["fix"], result["causes"]) == ("breaks", [], [HUB_CAUSE])
+    first, lab.runs = lab.runs, 0
+    again = judge(lab, FakeReleases(), job(pins=["hub==0.27", "net==0.29"]), memory=memory)
+    assert again["causes"] == [HUB_CAUSE] and lab.runs < first
+
+
+def test_a_remembered_gap_is_searched_again():
+    # Elsewhere, hub 0.24 and 0.25 could not be installed, so 0.26 looked like the first one that fails.
+    said = f"ImportError: {HUB}"
+    cause = {**HUB_CAUSE, "last_good": "0.23"}
+    lab = FakeLab(lambda lock: HUB if lock["hub"] >= Version("0.25") else None)
+    result = judge(lab, FakeReleases(), job(b="0.30", pins=["app==1.0", "hub==0.30"]),
+                   memory={said: [{"fix": ["hub<0.26"], "causes": [cause]}]})  # fmt: skip
+    [found] = result["causes"]
+    assert (found["last_good"], found["first_bad"], found["released"]) == ("0.24", "0.25", "2024-06-01")
+
+
+def test_gives_up_early_when_the_difference_is_not_in_the_versions():
+    # The old set had a package that nothing asks for today. No version we could put back brings that one back.
+    class Lost(FakeLab):
+        def resolve(self, requirements, *, before=None, prefer=None):
+            lock = super().resolve(requirements, before=before, prefer=prefer)
+            return Lock((*lock.packages, ("legacy", "1.0"))) if before else lock
+
+    lab = Lost(lambda lock: None if "legacy" in lock else HUB)
+    result = judge(lab, FakeReleases(), job(b="0.30", pins=["app==1.0", "hub==0.30"]), memory={})
+    assert (result["raw"], result["causes"]) == ("breaks", [])
+    assert lab.runs < 15
+
+
+def test_says_when_an_old_set_cannot_be_installed_any_more():
+    lab = FakeLab(hub_break, lambda chosen: chosen["hub"] == "0.20")
+    result = judge(lab, FakeReleases(), job(), memory={})
+    assert [step["result"] for step in result["trace"]][:2] == ["cannot be installed", "cannot be installed"]
 
 
 def test_says_breaks_when_no_pin_can_help():

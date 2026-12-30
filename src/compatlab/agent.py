@@ -153,9 +153,10 @@ class Investigation:
         self.runs = 0
         self.base: Lock | None = None
         self.helpers: list[str] = []  # forgotten packages that old releases turned out to need
-        self.newer = ""  # the pin we may replace, once we know that nothing around the two versions helps
+        self.freed = ""  # the pin we may replace, once we know that nothing around the two versions helps
         self.tried = {lock.id}
         self.last: dict | None = None  # the error of the last run, or None if it passed or could not run
+        self.known: Finding | None = None  # a fix that helps, while we still look for the release behind it
 
     def solve(self) -> Finding:
         try:
@@ -165,46 +166,64 @@ class Investigation:
         except OutOfBudget:
             finding = None
         if finding is None:
-            # We know a set that works, even if we could not shrink the difference to a short fix.
-            finding = Finding("fixable", lock=self.base) if self.base else Finding("breaks")
+            # We may know a set that works, even if we could not shrink the difference to a short fix.
+            finding = self.known or (Finding("fixable", lock=self.base) if self.base else Finding("breaks"))
         finding.trace = self.trace
         return finding
 
     # ------------------------------------------------------------ the steps
 
     def _remember(self) -> Finding | None:
-        for known in self.memory.get(self.signature, [])[:5]:
-            lock = self._attempt("Try the fix that worked for this error before", known["fix"])
-            if lock and all(lock.versions().get(c["package"]) == c["last_good"] for c in known["causes"]):
+        for known in self._lessons()[:5]:
+            lock = self._attempt("Try the fix that worked for this error before", known["fix"], fresh=True)
+            if not lock:
+                continue
+            if not known["causes"] and not set(known["fix"]) <= set(FORGOTTEN.values()):
+                # It helps, but we never found the release behind it. Start the search from the set that passed.
+                self.known = Finding("fixable", known["fix"], [], lock)
+                return self._narrow_down(lock) or self.known
+            if all(lock.versions().get(c["package"]) == c["last_good"] for c in known["causes"]):
+                self.helpers = [line for line in known["fix"] if line in FORGOTTEN.values()]
                 causes = self._still_first(known["causes"])
+                self.helpers = []
                 if causes is not None:
                     return Finding("fixable", known["fix"], causes, lock)
         return None
 
+    def _lessons(self) -> list[dict]:
+        """What helped against this error before. Fixes that we understand completely come first."""
+        return sorted(self.memory.get(self.signature, []), key=lambda known: not known["causes"])
+
     def _still_first(self, causes: list[dict]) -> list[dict] | None:
         """A release that broke another set is only blamed for this one if it fails here as well."""
-        checked = []
+        checked, helpers = [], self.helpers
         for cause in causes:
             others = [f"{c['package']}=={c['last_good']}" for c in causes if c is not cause]
             said = self.error
-            if others or self.lock.versions().get(cause["package"]) != cause["first_bad"]:
+            if others or helpers or self.lock.versions().get(cause["package"]) != cause["first_bad"]:
                 pin = f"{cause['package']}=={cause['first_bad']}"
-                if self._attempt(f"Try {pin}", [*others, pin]) or not self.last:
+                self.helpers = [*helpers]
+                passed = self._search(f"Try {pin}", [*others, pin])
+                self.helpers = helpers  # what one release needs says nothing about the next step
+                if passed or not self.last:
                     return None
                 said = self.last
             checked.append({**cause, "error": signature(said)})
         return checked
 
     def _add_what_is_missing(self) -> Finding | None:
-        """Some libraries use a package without asking for it. Then adding that package is the whole fix."""
+        """Some libraries use a package without asking for it. Often, adding what is missing is the whole fix."""
         package = _forgotten(self.error)
-        if not package or package in self.lock.versions() or not self._attempt(f"Add {package}", [package]):
+        if not package or package in self.lock.versions():
             return None
-        lock = self._attempt("Prove the fix in a fresh environment", [package], fresh=True)
+        lock = self._search(f"Add {package}", [package])
+        fix = self.helpers = [package, *self.helpers]  # needed in any case, whatever else is wrong
+        if lock:
+            lock = self._attempt("Prove the fix in a fresh environment", fix, fresh=True)
         if not lock:
             return None
-        self.memory.setdefault(self.signature, []).append({"fix": [package], "causes": []})
-        return Finding("fixable", [package], [], lock)
+        self.memory.setdefault(self.signature, []).append({"fix": [*fix], "causes": []})
+        return Finding("fixable", [*fix], [], lock)
 
     def _find_cause(self) -> Finding | None:
         self.base = self._go_back_in_time()
@@ -216,8 +235,10 @@ class Investigation:
         if not suspects:
             return None
         order, ranks = self._rank(suspects)
-        blamed = canonicalize_name(self.newer.split("==")[0])
+        blamed = canonicalize_name(self.freed.split("==")[0])
         culprits = self._smallest(sorted(order, key=lambda s: s.name != blamed))
+        if not culprits:
+            return None
         for place, culprit in enumerate(culprits):
             culprits[place] = self._closer(culprit, self._others(culprit, culprits))
         culprits = list({culprit.name: culprit for culprit in culprits}.values())
@@ -225,22 +246,20 @@ class Investigation:
         for culprit in list(culprits):
             others = self._others(culprit, culprits)
             said = self.error
-            if len(culprits) > 1:
-                # Hold the other ones back, to see what this one does on its own.
+            if len(culprits) > 1 or self.helpers:
+                # Hold the other ones back and add what is missing, to see what this one does on its own.
                 pin = f"{culprit.name}=={culprit.new}"
-                if self._attempt(f"Try {pin}", [*others, pin]):
+                if self._search(f"Try {pin}", [*others, pin]):
                     culprits.remove(culprit)
                     continue
                 said = self.last
             good, bad, said = self._edge(culprit, others, said)
             bounds.append(f"{culprit.name}<{bad}")
             if said:
-                cause = {"package": culprit.name, "last_good": good, "first_bad": bad}
-                cause["released"] = self.releases.uploaded(culprit.name, bad)[:10]
-                causes.append({**cause, "error": signature(said)})
+                causes.append(self._cause(culprit.name, good, bad, signature(said)))
         swapped = blamed in {c.name for c in culprits}
         for fix in (bounds, [f"{c.name}=={c.old}" for c in culprits]):
-            fix, lock = self._prove(fix if swapped or not blamed else [self.newer, *fix])
+            fix, lock = self._prove(fix if swapped or not blamed else [self.freed, *fix])
             if lock:
                 self.memory.setdefault(self.signature, []).append({"fix": fix, "causes": causes})
                 if swapped:
@@ -250,7 +269,7 @@ class Investigation:
                         who: [names.index(c.name) + 1 for c in culprits if c.name in names]
                         for who, names in ranks.items()
                     }
-                return Finding("fixable", [line for line in fix if line != self.newer], causes, lock, ranks=ranks)
+                return Finding("fixable", [line for line in fix if line != self.freed], causes, lock, ranks=ranks)
         return None
 
     def _prove(self, fix: list[str]) -> tuple[list[str], Lock | None]:
@@ -263,35 +282,64 @@ class Investigation:
         return [*helpers, *fix], self._attempt("Prove the fix in a fresh environment", fix, fresh=True)
 
     def _blame_a_pin(self) -> Finding | None:
-        """Nothing around the two versions helps, so the newer one is at fault, alone or together with others."""
+        """Nothing around the two versions helps, so one of them is at fault, alone or together with others."""
         if len(self.pins) != 2:
             return None
-        (uploaded, older), (_, self.newer) = sorted(
-            (self.releases.uploaded(*pin.split("==")), pin) for pin in self.pins
-        )
-        name, version = self.newer.split("==")
-        self.requirements = [older, *self.extras]
-        for known in self.memory.get(self.signature, []):
+        (uploaded, older), (_, newer) = sorted((self.releases.uploaded(*pin.split("==")), pin) for pin in self.pins)
+        for freed, kept in ((newer, older), (older, newer)):
+            self._free(freed, kept)
+            if finding := self._try_last_good_releases():
+                return finding
+        # Most often the newer one changed something. Did the older one work with what there was in its own time?
+        name, version = self._free(newer, older)
+        base = self._that_day([older, name], uploaded, f"Go back to {uploaded[:10]}, when {older} came out")
+        earlier = base and Version(base.versions()[canonicalize_name(name)]) < Version(version)
+        if earlier and (finding := self._narrow_down(base)):
+            return finding
+        name, version = self._free(older, newer)
+        base = self._search(f"Use the release before {older}", [f"{name}<{version}"])
+        return self._narrow_down(base) if base else None
+
+    def _free(self, freed: str, kept: str) -> list[str]:
+        """From now on this pin may change, and only the other one has to stay."""
+        self.freed, self.requirements = freed, [kept, *self.extras]
+        return freed.split("==")
+
+    def _try_last_good_releases(self) -> Finding | None:
+        name, version = self.freed.split("==")
+        for known in self._lessons():
             mine = [c for c in known["causes"] if c["package"] == canonicalize_name(name)]
             if not mine or Version(mine[0]["last_good"]) >= Version(version):
                 continue
             before = [f"{c['package']}=={c['last_good']}" for c in known["causes"]]
-            if self._attempt("Try the last good releases from before", before):
+            if self._search("Try the last good releases from before", before):
                 causes = self._still_first(known["causes"])
                 if causes:
-                    return Finding("breaks", causes=causes)
-        base = self._that_day([older, name], uploaded, f"Go back to {uploaded[:10]}, when {older} came out")
-        if not base or Version(base.versions()[canonicalize_name(name)]) >= Version(version):
-            return None
-        return self._narrow_down(base)
+                    return Finding("breaks", causes=[self._tight(cause, causes) for cause in causes])
+        return None
+
+    def _tight(self, cause: dict, causes: list[dict]) -> dict:
+        """Releases that could not be installed in another set may well install in this one, so look at them again."""
+        others = [f"{c['package']}=={c['last_good']}" for c in causes if c is not cause]
+        gap = Suspect(cause["package"], cause["last_good"], cause["first_bad"])
+        good, bad, said = self._edge(gap, others, {"type": "", "message": ""})
+        if (good, bad) == (gap.old, gap.new) or not said:
+            return cause
+        error = signature(said) if bad != gap.new else cause["error"]
+        return self._cause(gap.name, good, bad, error)
+
+    def _cause(self, name: str, good: str, bad: str, error: str) -> dict:
+        released = self.releases.uploaded(name, bad)[:10]
+        return {"package": name, "last_good": good, "first_bad": bad, "released": released, "error": error}
 
     def _that_day(self, requirements: list[str], uploaded: str, what: str) -> Lock | None:
         """Everything as it was the day after, plus what old releases forgot to ask for."""
         for _ in range(3):
             try:
                 era = self.lab.resolve([*requirements, *self.extras, *self.helpers], before=_day_after(uploaded))
-                lock = era if self.newer else self.lab.resolve([*self.requirements, *self.helpers], prefer=era)
+                lock = era if self.freed else self.lab.resolve([*self.requirements, *self.helpers], prefer=era)
             except (Conflict, Untestable):
+                self._note(what, "cannot be installed")
                 return None
             if lock.id in self.tried:
                 return None
@@ -334,7 +382,7 @@ class Investigation:
 
     def _suspects(self, base: Lock) -> list[Suspect]:
         old, new = base.versions(), self.lock.versions()
-        pinned = {canonicalize_name(pin.split("==")[0]) for pin in self.pins if pin != self.newer}
+        pinned = {canonicalize_name(pin.split("==")[0]) for pin in self.pins if pin != self.freed}
         return [
             Suspect(name, old[name], new[name])
             for name in new
@@ -363,6 +411,8 @@ class Investigation:
             low, high, size = 1, len(pool), 1
             while size < high and not self._old(found + pool[:size]):
                 low, size = size + 1, min(size * 2, high)
+            if size == len(order) and not self._old(pool):
+                return []  # even all of them together do not help, so the difference is somewhere else
             high = size
             while low < high:
                 middle = (low + high) // 2
@@ -379,8 +429,8 @@ class Investigation:
     def _others(self, culprit: Suspect, culprits: list[Suspect]) -> list[str]:
         """The pins that hold everything else that is at fault back."""
         pins = [f"{c.name}=={c.old}" for c in culprits if c is not culprit]
-        swapped = canonicalize_name(self.newer.split("==")[0]) in {c.name for c in culprits}
-        return [*pins, self.newer] if self.newer and not swapped else pins
+        swapped = canonicalize_name(self.freed.split("==")[0]) in {c.name for c in culprits}
+        return [*pins, self.freed] if self.freed and not swapped else pins
 
     def _closer(self, culprit: Suspect, others: list[str]) -> Suspect:
         """Putting one package back can move another one along. If that one is enough, it is the real cause."""
@@ -396,7 +446,7 @@ class Investigation:
         by_name = {s.name: s for s in moved}
         for name in rank_by_rules(self.error, moved)[:4]:
             pin = f"{name}=={by_name[name].old}"
-            lock = self._attempt(f"Put back only {name}, which moves along with {culprit.name}", [*others, pin])
+            lock = self._search(f"Put back only {name}, which moves along with {culprit.name}", [*others, pin])
             if lock and lock.versions().get(culprit.name) == now.get(culprit.name):
                 return by_name[name]
         return culprit
@@ -408,7 +458,7 @@ class Investigation:
         while between := [i for i in range(good + 1, bad) if i not in refused]:
             middle = between[len(between) // 2]
             pin = f"{culprit.name}=={versions[middle]}"
-            if self._attempt(f"Try {pin}", [*others, pin]):
+            if self._search(f"Try {pin}", [*others, pin]):
                 good = middle
             elif self.last:
                 bad, said = middle, self.last
@@ -425,9 +475,17 @@ class Investigation:
             f" and {len(suspects) - 3} more" if len(suspects) > 3 else ""
         )
         pins = [f"{s.name}=={s.old}" for s in suspects]
-        if self.newer and canonicalize_name(self.newer.split("==")[0]) not in {s.name for s in suspects}:
-            pins.append(self.newer)
-        return bool(self._attempt(f"Put back the old {names}", pins))
+        if self.freed and canonicalize_name(self.freed.split("==")[0]) not in {s.name for s in suspects}:
+            pins.append(self.freed)
+        return bool(self._search(f"Put back the old {names}", pins))
+
+    def _search(self, what: str, pins: list[str]) -> Lock | None:
+        """Like _attempt, but a package that some library forgot to ask for does not end the search."""
+        lock = self._attempt(what, pins)
+        while not lock and self.last and (helper := _forgotten(self.last)) and helper not in self.helpers:
+            self.helpers.append(helper)
+            lock = self._attempt(f"{what}, and add {helper}", pins)
+        return lock
 
     def _attempt(self, what: str, pins: list[str], *, fresh: bool = False) -> Lock | None:
         try:
