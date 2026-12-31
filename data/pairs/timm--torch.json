@@ -3,7 +3,7 @@
   "b": "torch",
   "probe": "timm",
   "with": [],
-  "checked": "2026-12-30",
+  "checked": "2026-12-31",
   "cells": {
     "0.5.4|2.2.2": {"verdict": "works", "raw": "works", "tested": "2026-12-29", "lock": "2bc8d961f6bd", "run": "52614084977"},
     "0.5.4|2.4.1": {"verdict": "works", "raw": "works", "tested": "2026-12-29", "lock": "86645a51db99", "run": "52614084977"},
@@ -45,17 +45,17 @@
     "0.9.16|2.15.0": {"verdict": "works", "raw": "works", "tested": "2026-12-29", "lock": "394d82ed0881", "run": "52614084977"},
     "0.9.16|2.16.0": {"verdict": "breaks", "raw": "breaks", "tested": "2026-12-30", "lock": "5bb435e2e931", "step": "import timm", "causes": [{"package": "torch", "last_good": "2.15.0", "first_bad": "2.16.0", "released": "2026-12-17", "error": "AttributeError: module 'torch.jit' has no attribute 'script'"}], "trace": [{"action": "Try the fix that worked for this error before", "result": "cannot be installed", "pins": ["torch<2.16.0"]}, {"action": "Use the other packages as they were on 2024-02-19, when timm==0.9.16 came out", "result": "fails: AttributeError: module 'torch.jit' has no attribute 'script'"}, {"action": "Use the other packages as they were on 2026-12-17, when torch==2.16.0 came out", "result": "fails: AttributeError: module 'torch.jit' has no attribute 'script'"}, {"action": "Try the last good releases from before", "result": "passes", "pins": ["torch==2.15.0"]}], "error": "attributeerror-module-torch-jit-has-no-attribute-script", "run": "52647598591", "reason": ""},
     "1.0.32|2.2.2": {"verdict": "works", "raw": "works", "tested": "2026-12-29", "lock": "c3ce240e26b4", "run": "52614084977"},
-    "1.0.32|2.4.1": {"verdict": "works", "raw": "works", "tested": "2026-12-29", "lock": "896d813bc60a", "run": "52614084977"},
-    "1.0.32|2.5.1": {"verdict": "works", "raw": "works", "tested": "2026-12-29", "lock": "54d316cd63e7", "run": "52614084977"},
-    "1.0.32|2.6.0": {"verdict": "works", "raw": "works", "tested": "2026-12-29", "lock": "c354c7d0cd27", "run": "52614084977"},
-    "1.0.32|2.7.0": {"verdict": "works", "raw": "works", "tested": "2026-12-29", "lock": "4dc8e1ad373f", "run": "52614084977"},
-    "1.0.32|2.8.0": {"verdict": "works", "raw": "works", "tested": "2026-12-30", "lock": "883510d45e89", "run": "52657142101"},
-    "1.0.32|2.10.0": {"verdict": "works", "raw": "works", "tested": "2026-12-29", "lock": "786ddbc64f3d", "run": "52614084977"},
-    "1.0.32|2.11.0": {"verdict": "works", "raw": "works", "tested": "2026-12-29", "lock": "6a9693588846", "run": "52614084977"},
-    "1.0.32|2.12.1": {"verdict": "works", "raw": "works", "tested": "2026-12-29", "lock": "17373f5dcd59", "run": "52614084977"},
-    "1.0.32|2.13.0": {"verdict": "works", "raw": "works", "tested": "2026-12-29", "lock": "48871d38ba8a", "run": "52614084977"},
-    "1.0.32|2.14.1": {"verdict": "works", "raw": "works", "tested": "2026-12-30", "lock": "e8fa58094ee6", "run": "52657142101"},
-    "1.0.32|2.15.0": {"verdict": "works", "raw": "works", "tested": "2026-12-30", "lock": "8e58c2b2050c", "run": "52657142101"},
-    "1.0.32|2.16.0": {"verdict": "works", "raw": "works", "tested": "2026-12-30", "lock": "67523b50f86d", "run": "52657142101"}
+    "1.0.32|2.4.1": {"verdict": "works", "raw": "works", "tested": "2026-12-31", "lock": "82da9adbfb90", "run": "52870999259"},
+    "1.0.32|2.5.1": {"verdict": "works", "raw": "works", "tested": "2026-12-31", "lock": "83893edaf3d1", "run": "52870999259"},
+    "1.0.32|2.6.0": {"verdict": "works", "raw": "works", "tested": "2026-12-31", "lock": "6c8f35f0f278", "run": "52870999259"},
+    "1.0.32|2.7.0": {"verdict": "works", "raw": "works", "tested": "2026-12-31", "lock": "089b961457e7", "run": "52870999259"},
+    "1.0.32|2.8.0": {"verdict": "works", "raw": "works", "tested": "2026-12-31", "lock": "469da06eec3c", "run": "52870999259"},
+    "1.0.32|2.10.0": {"verdict": "works", "raw": "works", "tested": "2026-12-31", "lock": "e7d9b9b82a94", "run": "52870999259"},
+    "1.0.32|2.11.0": {"verdict": "works", "raw": "works", "tested": "2026-12-31", "lock": "4d89282128ca", "run": "52870999259"},
+    "1.0.32|2.12.1": {"verdict": "works", "raw": "works", "tested": "2026-12-31", "lock": "9739e88ea848", "run": "52870999259"},
+    "1.0.32|2.13.0": {"verdict": "works", "raw": "works", "tested": "2026-12-31", "lock": "af2e81090463", "run": "52870999259"},
+    "1.0.32|2.14.1": {"verdict": "works", "raw": "works", "tested": "2026-12-31", "lock": "3a35dc0f2d10", "run": "52870999259"},
+    "1.0.32|2.15.0": {"verdict": "works", "raw": "works", "tested": "2026-12-31", "lock": "2fead0400432", "run": "52870999259"},
+    "1.0.32|2.16.0": {"verdict": "works", "raw": "works", "tested": "2026-12-31", "lock": "a28652f00917", "run": "52870999259"}
   }
 }

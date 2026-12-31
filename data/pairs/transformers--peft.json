@@ -3,7 +3,7 @@
   "b": "peft",
   "probe": "peft",
   "with": ["accelerate"],
-  "checked": "2026-12-30",
+  "checked": "2026-12-31",
   "cells": {
     "4.38.2|0.10.0": {"verdict": "works", "raw": "works", "tested": "2026-12-29", "lock": "d59083901a8e", "run": "52614084977"},
     "4.38.2|0.12.0": {"verdict": "works", "raw": "works", "tested": "2026-12-29", "lock": "eee9fcbacaa8", "run": "52614084977"},
@@ -73,8 +73,8 @@
     "5.5.0|0.18.1": {"verdict": "works", "raw": "works", "tested": "2026-12-29", "lock": "136ec64fc763", "run": "52614084977"},
     "5.5.0|0.19.1": {"verdict": "works", "raw": "works", "tested": "2026-12-29", "lock": "1d6dcff80354", "run": "52614084977"},
     "5.5.0|0.20.0": {"verdict": "works", "raw": "works", "tested": "2026-12-29", "lock": "60cd81610c3b", "run": "52614084977"},
-    "5.5.0|0.21.2": {"verdict": "works", "raw": "works", "tested": "2026-12-29", "lock": "31c125ad6add", "run": "52614084977"},
-    "5.5.0|0.22.0": {"verdict": "works", "raw": "works", "tested": "2026-12-29", "lock": "9cd98a329142", "run": "52614084977"},
+    "5.5.0|0.21.2": {"verdict": "works", "raw": "works", "tested": "2026-12-31", "lock": "5895b5d79c92", "run": "52870999259"},
+    "5.5.0|0.22.0": {"verdict": "works", "raw": "works", "tested": "2026-12-31", "lock": "52214a534c53", "run": "52870999259"},
     "5.10.1|0.10.0": {"verdict": "works", "raw": "works", "tested": "2026-12-29", "lock": "6a6f96a92ed9", "run": "52614084977"},
     "5.10.1|0.12.0": {"verdict": "works", "raw": "works", "tested": "2026-12-29", "lock": "e46150ebc5a1", "run": "52614084977"},
     "5.10.1|0.13.2": {"verdict": "works", "raw": "works", "tested": "2026-12-29", "lock": "7e0e4e40edcd", "run": "52614084977"},
@@ -104,7 +104,7 @@
     "5.17.0|0.19.1": {"verdict": "works", "raw": "works", "tested": "2026-12-29", "lock": "c99d89a1d28e", "run": "52614084977"},
     "5.17.0|0.20.0": {"verdict": "works", "raw": "works", "tested": "2026-12-29", "lock": "4bb07c2997d0", "run": "52614084977"},
     "5.17.0|0.21.2": {"verdict": "works", "raw": "works", "tested": "2026-12-29", "lock": "924ecbeabb4b", "run": "52614084977"},
-    "5.17.0|0.22.0": {"verdict": "works", "raw": "works", "tested": "2026-12-29", "lock": "36cebd82f8cd", "run": "52614084977"},
+    "5.17.0|0.22.0": {"verdict": "works", "raw": "works", "tested": "2026-12-31", "lock": "d9071a07a3b9", "run": "52870999259"},
     "5.20.2|0.10.0": {"verdict": "works", "raw": "works", "tested": "2026-12-29", "lock": "d7d65683a7e4", "run": "52614084977"},
     "5.20.2|0.12.0": {"verdict": "works", "raw": "works", "tested": "2026-12-29", "lock": "ef8b5cd40350", "run": "52614084977"},
     "5.20.2|0.13.2": {"verdict": "works", "raw": "works", "tested": "2026-12-29", "lock": "fe0a35644865", "run": "52614084977"},
@@ -114,7 +114,7 @@
     "5.20.2|0.19.1": {"verdict": "works", "raw": "works", "tested": "2026-12-29", "lock": "0f67e0db9f1f", "run": "52614084977"},
     "5.20.2|0.20.0": {"verdict": "works", "raw": "works", "tested": "2026-12-29", "lock": "6e1862c013e9", "run": "52614084977"},
     "5.20.2|0.21.2": {"verdict": "works", "raw": "works", "tested": "2026-12-29", "lock": "50e66ef7e20e", "run": "52614084977"},
-    "5.20.2|0.22.0": {"verdict": "works", "raw": "works", "tested": "2026-12-29", "lock": "78d30d4ad34f", "run": "52614084977"},
+    "5.20.2|0.22.0": {"verdict": "works", "raw": "works", "tested": "2026-12-31", "lock": "e52a05d73e00", "run": "52870999259"},
     "5.22.2|0.10.0": {"verdict": "works", "raw": "works", "tested": "2026-12-29", "lock": "1810634eb00f", "run": "52614084977"},
     "5.22.2|0.12.0": {"verdict": "works", "raw": "works", "tested": "2026-12-29", "lock": "bf674cc9d138", "run": "52614084977"},
     "5.22.2|0.13.2": {"verdict": "works", "raw": "works", "tested": "2026-12-29", "lock": "1aca178808ec", "run": "52614084977"},
@@ -160,10 +160,10 @@
     "5.27.1|0.13.2": {"verdict": "works", "raw": "works", "tested": "2026-12-29", "lock": "805acfd111cc", "run": "52614084977"},
     "5.27.1|0.15.2": {"verdict": "works", "raw": "works", "tested": "2026-12-29", "lock": "5fcb7eef1e94", "run": "52614084977"},
     "5.27.1|0.17.1": {"verdict": "breaks", "raw": "breaks", "tested": "2026-12-30", "lock": "e5fc92b4af75", "step": "import peft", "causes": [{"package": "transformers", "last_good": "4.57.6", "first_bad": "5.0.0", "released": "2026-01-26", "error": "ImportError: cannot import name 'HybridCache' from 'transformers'"}], "trace": [{"action": "Try the fix that worked for this error before", "result": "cannot be installed", "pins": ["transformers<5.0.0"]}, {"action": "Use the other packages as they were on 2025-08-21, when peft==0.17.1 came out", "result": "fails: ImportError: cannot import name 'HybridCache' from 'transformers'"}, {"action": "Use the other packages as they were on 2026-12-11, when transformers==5.27.1 came out", "result": "fails: ImportError: cannot import name 'HybridCache' from 'transformers'"}, {"action": "Try the last good releases from before", "result": "passes", "pins": ["transformers==4.57.6"]}, {"action": "Try transformers==5.0.0", "result": "fails: ImportError: cannot import name 'HybridCache' from 'transformers'", "pins": ["transformers==5.0.0"]}], "error": "importerror-cannot-import-name-hybridcache-from-transformers", "run": "52647598591", "reason": ""},
-    "5.27.1|0.18.1": {"verdict": "works", "raw": "works", "tested": "2026-12-29", "lock": "7831d40878a3", "run": "52614084977"},
-    "5.27.1|0.19.1": {"verdict": "works", "raw": "works", "tested": "2026-12-29", "lock": "c5eace15ca50", "run": "52614084977"},
+    "5.27.1|0.18.1": {"verdict": "works", "raw": "works", "tested": "2026-12-31", "lock": "b7e446328213", "run": "52870999259"},
+    "5.27.1|0.19.1": {"verdict": "works", "raw": "works", "tested": "2026-12-31", "lock": "89b14a1681f1", "run": "52870999259"},
     "5.27.1|0.20.0": {"verdict": "works", "raw": "works", "tested": "2026-12-29", "lock": "7bae1142143c", "run": "52614084977"},
-    "5.27.1|0.21.2": {"verdict": "works", "raw": "works", "tested": "2026-12-29", "lock": "dbbe05af3374", "run": "52614084977"},
-    "5.27.1|0.22.0": {"verdict": "works", "raw": "works", "tested": "2026-12-29", "lock": "3047ca5a8511", "run": "52614084977"}
+    "5.27.1|0.21.2": {"verdict": "works", "raw": "works", "tested": "2026-12-31", "lock": "579f9d91d8d8", "run": "52870999259"},
+    "5.27.1|0.22.0": {"verdict": "works", "raw": "works", "tested": "2026-12-31", "lock": "9390d8782caa", "run": "52870999259"}
   }
 }
