@@ -3,7 +3,7 @@
   "b": "numpy",
   "probe": "faiss",
   "with": [],
-  "checked": "2026-12-31",
+  "checked": "2027-01-01",
   "cells": {
     "1.8.0.post1|1.26.4": {"verdict": "works", "raw": "works", "tested": "2026-12-29", "lock": "36a7021479ee", "run": "52614084977"},
     "1.8.0.post1|2.0.2": {"verdict": "conflict", "raw": "conflict", "tested": "2026-12-29", "reason": "Because faiss-cpu==1.8.0.post1 depends on numpy>=1.0,<2.0 and you require faiss-cpu==1.8.0.post1, we can conclude that you require numpy>=1.0,<2.0. And because you require numpy==2.0.2, we can conclude that your requirements are unsatisfiable.", "run": "52614084977", "why": "faiss-cpu 1.8.0.post1 needs numpy>=1.0,<2.0."},
@@ -11,7 +11,7 @@
     "1.8.0.post1|2.2.6": {"verdict": "conflict", "raw": "conflict", "tested": "2026-12-29", "reason": "Because faiss-cpu==1.8.0.post1 depends on numpy>=1.0,<2.0 and you require faiss-cpu==1.8.0.post1, we can conclude that you require numpy>=1.0,<2.0. And because you require numpy==2.2.6, we can conclude that your requirements are unsatisfiable.", "run": "52614084977", "why": "faiss-cpu 1.8.0.post1 needs numpy>=1.0,<2.0."},
     "1.8.0.post1|2.3.5": {"verdict": "conflict", "raw": "conflict", "tested": "2026-12-29", "reason": "Because faiss-cpu==1.8.0.post1 depends on numpy>=1.0,<2.0 and you require faiss-cpu==1.8.0.post1, we can conclude that you require numpy>=1.0,<2.0. And because you require numpy==2.3.5, we can conclude that your requirements are unsatisfiable.", "run": "52614084977", "why": "faiss-cpu 1.8.0.post1 needs numpy>=1.0,<2.0."},
     "1.8.0.post1|2.4.6": {"verdict": "conflict", "raw": "conflict", "tested": "2026-12-31", "reason": "Because faiss-cpu==1.8.0.post1 depends on numpy>=1.0,<2.0 and you require faiss-cpu==1.8.0.post1, we can conclude that you require numpy>=1.0,<2.0. And because you require numpy==2.4.6, we can conclude that your requirements are unsatisfiable.", "run": "52870999259", "why": "faiss-cpu 1.8.0.post1 needs numpy>=1.0,<2.0."},
-    "1.8.0.post1|2.5.5": {"verdict": "conflict", "raw": "conflict", "tested": "2026-12-31", "reason": "Because faiss-cpu==1.8.0.post1 depends on numpy>=1.0,<2.0 and you require faiss-cpu==1.8.0.post1, we can conclude that you require numpy>=1.0,<2.0. And because you require numpy==2.5.5, we can conclude that your requirements are unsatisfiable.", "run": "52870999259", "why": "faiss-cpu 1.8.0.post1 needs numpy>=1.0,<2.0."},
+    "1.8.0.post1|2.5.5": {"verdict": "conflict", "raw": "conflict", "tested": "2027-01-01", "reason": "Because faiss-cpu==1.8.0.post1 depends on numpy>=1.0,<2.0 and you require faiss-cpu==1.8.0.post1, we can conclude that you require numpy>=1.0,<2.0. And because you require numpy==2.5.5, we can conclude that your requirements are unsatisfiable.", "run": "53064682309", "why": "faiss-cpu 1.8.0.post1 needs numpy>=1.0,<2.0."},
     "1.8.0.post1|2.6.0": {"verdict": "conflict", "raw": "conflict", "tested": "2026-12-29", "reason": "Because faiss-cpu==1.8.0.post1 depends on numpy>=1.0,<2.0 and you require faiss-cpu==1.8.0.post1, we can conclude that you require numpy>=1.0,<2.0. And because you require numpy==2.6.0, we can conclude that your requirements are unsatisfiable.", "run": "52614084977", "why": "faiss-cpu 1.8.0.post1 needs numpy>=1.0,<2.0."},
     "1.9.0|1.26.4": {"verdict": "works", "raw": "works", "tested": "2026-12-29", "lock": "b809a64f6ad1", "run": "52614084977"},
     "1.9.0|2.0.2": {"verdict": "works", "raw": "works", "tested": "2026-12-29", "lock": "bcaf29c2dfb1", "run": "52614084977"},

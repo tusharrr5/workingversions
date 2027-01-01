@@ -3,7 +3,7 @@
   "b": "httpx",
   "probe": "openai",
   "with": [],
-  "checked": "2026-12-31",
+  "checked": "2027-01-01",
   "cells": {
     "1.40.1|0.25.2": {"verdict": "works", "raw": "works", "tested": "2026-12-29", "lock": "1bfd813ff8ad", "run": "52613131374"},
     "1.40.1|0.26.0": {"verdict": "works", "raw": "works", "tested": "2026-12-29", "lock": "ec808a840974", "run": "52613131374"},
