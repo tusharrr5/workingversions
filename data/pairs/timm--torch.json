@@ -3,7 +3,7 @@
   "b": "torch",
   "probe": "timm",
   "with": [],
-  "checked": "2027-01-01",
+  "checked": "2027-01-02",
   "cells": {
     "0.5.4|2.2.2": {"verdict": "works", "raw": "works", "tested": "2026-12-29", "lock": "2bc8d961f6bd", "run": "52614084977"},
     "0.5.4|2.4.1": {"verdict": "works", "raw": "works", "tested": "2026-12-29", "lock": "86645a51db99", "run": "52614084977"},
@@ -56,6 +56,19 @@
     "1.0.32|2.13.0": {"verdict": "works", "raw": "works", "tested": "2026-12-31", "lock": "af2e81090463", "run": "52870999259"},
     "1.0.32|2.14.1": {"verdict": "works", "raw": "works", "tested": "2026-12-31", "lock": "3a35dc0f2d10", "run": "52870999259"},
     "1.0.32|2.15.0": {"verdict": "works", "raw": "works", "tested": "2026-12-31", "lock": "2fead0400432", "run": "52870999259"},
-    "1.0.32|2.16.0": {"verdict": "works", "raw": "works", "tested": "2026-12-31", "lock": "a28652f00917", "run": "52870999259"}
+    "1.0.32|2.16.0": {"verdict": "works", "raw": "works", "tested": "2026-12-31", "lock": "a28652f00917", "run": "52870999259"},
+    "1.1.0|2.2.2": {"verdict": "works", "raw": "works", "tested": "2027-01-02", "lock": "2a6eb40cc3b2", "run": "53225296287"},
+    "1.1.0|2.4.1": {"verdict": "works", "raw": "works", "tested": "2027-01-02", "lock": "46fa18268015", "run": "53225296287"},
+    "1.1.0|2.5.1": {"verdict": "works", "raw": "works", "tested": "2027-01-02", "lock": "88bc0dc01fc6", "run": "53225296287"},
+    "1.1.0|2.6.0": {"verdict": "works", "raw": "works", "tested": "2027-01-02", "lock": "586848b1ad8f", "run": "53225296287"},
+    "1.1.0|2.7.0": {"verdict": "works", "raw": "works", "tested": "2027-01-02", "lock": "d9a4a0764655", "run": "53225296287"},
+    "1.1.0|2.8.0": {"verdict": "works", "raw": "works", "tested": "2027-01-02", "lock": "7aee787ce8a7", "run": "53225296287"},
+    "1.1.0|2.10.0": {"verdict": "works", "raw": "works", "tested": "2027-01-02", "lock": "51487ef0a5d9", "run": "53225296287"},
+    "1.1.0|2.11.0": {"verdict": "works", "raw": "works", "tested": "2027-01-02", "lock": "080c34e16f85", "run": "53225296287"},
+    "1.1.0|2.12.1": {"verdict": "works", "raw": "works", "tested": "2027-01-02", "lock": "41bb6febaaa1", "run": "53225296287"},
+    "1.1.0|2.13.0": {"verdict": "works", "raw": "works", "tested": "2027-01-02", "lock": "42b4159414a9", "run": "53225296287"},
+    "1.1.0|2.14.1": {"verdict": "works", "raw": "works", "tested": "2027-01-02", "lock": "15f5dff794b8", "run": "53225296287"},
+    "1.1.0|2.15.0": {"verdict": "works", "raw": "works", "tested": "2027-01-02", "lock": "dc5fd2ccabd4", "run": "53225296287"},
+    "1.1.0|2.16.0": {"verdict": "works", "raw": "works", "tested": "2027-01-02", "lock": "8441596f3500", "run": "53225296287"}
   }
 }

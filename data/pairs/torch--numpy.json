@@ -3,7 +3,7 @@
   "b": "numpy",
   "probe": "torch",
   "with": [],
-  "checked": "2027-01-01",
+  "checked": "2027-01-02",
   "cells": {
     "2.2.2|1.26.4": {"verdict": "works", "raw": "works", "tested": "2026-12-29", "lock": "18c2e0909ca7", "run": "52614084977"},
     "2.2.2|2.0.2": {"verdict": "breaks", "raw": "breaks", "tested": "2026-12-30", "lock": "e92cc5e0df2b", "step": "share data with NumPy", "causes": [{"package": "numpy", "last_good": "1.26.4", "first_bad": "2.0.0", "released": "2024-06-16", "error": "RuntimeError: Numpy is not available"}], "trace": [{"action": "Try the fix that worked for this error before", "result": "cannot be installed", "pins": ["numpy<2.0.0"]}, {"action": "Use the other packages as they were on 2024-03-27, when torch==2.2.2 came out", "result": "fails: RuntimeError: Numpy is not available"}, {"action": "Use the other packages as they were on 2024-08-26, when numpy==2.0.2 came out", "result": "fails: RuntimeError: Numpy is not available"}, {"action": "Try the last good releases from before", "result": "passes", "pins": ["numpy==1.26.4"]}, {"action": "Try numpy==2.0.0", "result": "fails: RuntimeError: Numpy is not available", "pins": ["numpy==2.0.0"]}], "error": "runtimeerror-numpy-is-not-available", "run": "52647598591", "reason": ""},
